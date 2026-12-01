@@ -127,11 +127,11 @@ const PayrollEmployee = () => {
             const logoutTime = convertTimeStringToDate(record.logouttime);
 
             if (loginTime && logoutTime) {
-              const diffMs = logoutTime - loginTime;
-              const diffHrs = Math.floor((diffMs % 86400000) / 3600000);
-              const diffMins = Math.round(
-                ((diffMs % 86400000) % 3600000) / 60000,
-              );
+              let diffMs = logoutTime - loginTime;
+              if (diffMs < 0) diffMs += 86400000; // handle overnight shifts
+
+              const diffHrs = Math.floor(diffMs / 3600000);
+              const diffMins = Math.round((diffMs % 3600000) / 60000);
               workingHours = `${diffHrs}h ${diffMins}m`;
             }
           }
@@ -156,20 +156,31 @@ const PayrollEmployee = () => {
   const convertTimeStringToDate = (timeStr) => {
     if (!timeStr) return null;
 
-    // Remove AM/PM if present
-    const cleanTimeStr = timeStr.replace(/[AP]M/i, "").trim();
-    const [hours, minutes] = cleanTimeStr.split(":").map(Number);
+    let hrs = 0, mins = 0, secs = 0;
 
-    // Create a date object with today's date (we only care about time)
-    const date = new Date();
-    date.setHours(hours, minutes || 0, 0, 0);
-
-    // Adjust for PM if needed
-    if (timeStr.toUpperCase().includes("PM") && hours < 12) {
-      date.setHours(hours + 12);
+    if (timeStr.includes("T")) {
+        const d = new Date(timeStr);
+        if (!isNaN(d.getTime())) {
+            hrs = d.getHours();
+            mins = d.getMinutes();
+            secs = d.getSeconds();
+            const date = new Date();
+            date.setHours(hrs, mins, secs, 0);
+            return date;
+        }
     }
 
-    return date;
+    const timeMatch = timeStr.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?$/i);
+    if (timeMatch) {
+        const date = new Date();
+        let hrs = parseInt(timeMatch[1], 10);
+        if (timeMatch[4] && timeMatch[4].toUpperCase() === "PM" && hrs < 12) hrs += 12;
+        if (timeMatch[4] && timeMatch[4].toUpperCase() === "AM" && hrs === 12) hrs = 0;
+        date.setHours(hrs, parseInt(timeMatch[2], 10), parseInt(timeMatch[3] || 0, 10));
+        return date;
+    }
+
+    return null;
   };
 
   const getMonthDateRange = () => {
@@ -299,10 +310,16 @@ const PayrollEmployee = () => {
 
   const formatTime = (timeStr) => {
     if (!timeStr) return "N/A";
-    if (!timeStr.includes(" ")) return timeStr;
+    const date = convertTimeStringToDate(timeStr);
+    if (!date || isNaN(date.getTime())) return timeStr;
 
-    const [time, modifier] = timeStr.split(" ");
-    return `${time} ${modifier}`;
+    let hours = date.getHours();
+    const minutes = date.getMinutes().toString().padStart(2, "0");
+    const seconds = date.getSeconds().toString().padStart(2, "0");
+    const ampm = hours >= 12 ? "PM" : "AM";
+    hours = hours % 12 || 12;
+    const paddedHours = hours.toString().padStart(2, "0");
+    return `${paddedHours}:${minutes}:${seconds} ${ampm}`.toUpperCase();
   };
 
   const formatDate = (dateString) => {
@@ -476,11 +493,7 @@ const PayrollEmployee = () => {
             {/* Modal Header */}
             <div className="flex justify-between items-center p-6 border-b border-gray-200">
               <h2 className="text-xl font-semibold text-gray-800">
-                Attendance Details for {selectedEmployee?.name} (
-                {activeFilter === "current"
-                  ? currentMonthName
-                  : previousMonthName}
-                )
+                Attendance Details for {selectedEmployee?.name} ({displayMonthName})
               </h2>
               <button
                 onClick={closeModal}

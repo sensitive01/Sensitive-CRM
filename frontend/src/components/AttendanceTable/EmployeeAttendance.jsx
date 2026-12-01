@@ -167,7 +167,7 @@ const EmployeeAttendance = () => {
     const month = String(currentDate.getMonth() + 1).padStart(2, '0');
     const day = String(currentDate.getDate()).padStart(2, '0');
     const formattedDate = `${year}-${month}-${day}`;
-    const formattedTime = currentDate.toLocaleTimeString();
+    const formattedTime = currentDate.toLocaleTimeString('en-GB');
 
     const submissionData = {
       photo,

@@ -59,8 +59,20 @@ const AttendanceTableContent = () => {
 
     const formatTimeFull = (timeString) => {
         if (!timeString) return null;
-        const date = new Date(timeString);
-        if (isNaN(date)) return timeString;
+        let date = new Date(timeString);
+        if (isNaN(date)) {
+            // Check if it's HH:MM:SS or HH:MM format
+            const timeMatch = timeString.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?$/i);
+            if (timeMatch) {
+                date = new Date();
+                let hrs = parseInt(timeMatch[1], 10);
+                if (timeMatch[4] && timeMatch[4].toUpperCase() === "PM" && hrs < 12) hrs += 12;
+                if (timeMatch[4] && timeMatch[4].toUpperCase() === "AM" && hrs === 12) hrs = 0;
+                date.setHours(hrs, parseInt(timeMatch[2], 10), parseInt(timeMatch[3] || 0, 10));
+            } else {
+                return timeString;
+            }
+        }
         let hours = date.getHours();
         const minutes = date.getMinutes().toString().padStart(2, "0");
         const seconds = date.getSeconds().toString().padStart(2, "0");
@@ -114,14 +126,14 @@ const AttendanceTableContent = () => {
 
     const submitWorkReport = async () => {
         if (!workReport.trim()) { alert("Please fill in the work report before submitting."); return; }
-        const logoutTime = new Date().toISOString(); // store ISO, format later
+        const logoutTime = new Date().toLocaleTimeString('en-GB'); // store HH:MM:SS format
         const formData = new FormData();
         formData.append("logouttime", logoutTime);
         formData.append("workReport", workReport);
         if (attachment) formData.append("attachment", attachment);
 
         try {
-            const response = await fetch(`https://sensitivetechcrm.onrender.com/attendance/logout/${currentRecordId}`, { method: "PUT", body: formData });
+            const response = await fetch(`${import.meta.env.VITE_BASE_URL}/attendance/logout/${currentRecordId}`, { method: "PUT", body: formData });
             if (!response.ok) throw new Error(await response.text());
             const result = await response.json();
             setAttendanceRecords(prevRecords =>
@@ -145,7 +157,7 @@ const AttendanceTableContent = () => {
             Name: record.employeeName ? record.employeeName.toUpperCase() : "N/A",
             Status: record.createdAt ? "Present" : "Absent",
             Date: formatDate(record.createdAt),
-            "Login Time": formatTimeFull(record.createdAt),
+            "Login Time": formatTimeFull(record.logintime || record.createdAt),
             "Logout Time": record.logouttime ? formatTimeFull(record.logouttime) : "Not Logged Out",
             "Work Report": record.workReport || "Not Submitted",
             "Attachment": record.attachment ? "Yes" : "No",
@@ -206,7 +218,7 @@ const AttendanceTableContent = () => {
         { Header: "Date", accessor: row => formatDate(row.createdAt), className: "text-center" },
         {
             Header: "Login Time",
-            accessor: "createdAt",
+            accessor: row => row.logintime || row.createdAt,
             Cell: ({ value }) => <span className="text-green-600 font-medium">{formatTimeFull(value)}</span>,
         },
         {
