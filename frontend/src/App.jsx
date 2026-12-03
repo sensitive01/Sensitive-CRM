@@ -25,6 +25,7 @@ import TaskDetail from "./components/Task/TaskDetail";
 import ProjectEdit from "./components/Project/ProjectEdit";
 import LeadForm from "./components/Leads/Leads";
 import LeadTable from "./components/Leads/LeadTable";
+import DailyLeads from "./components/Leads/DailyLeads";
 import Preloader from "./components/preloader/Preloader";
 import LeadEdit from "./components/Leads/LeadEdit";
 import Payments from "./components/Payments/Payments";
@@ -54,35 +55,35 @@ import PreviewView from "./components/Requirements/PreviewView";
 const RouteTransition = ({ children }) => {
   return <>{children}</>;
 };
-// Add these utility functions at the top of App.jsx
-const refreshSession = () => {
-  const expirationTime = new Date().getTime() + 10 * 60 * 1000;
-  localStorage.setItem("tokenExpiration", expirationTime.toString());
-};
+// Auto-logout due to inactivity disabled (commented out)
+// const refreshSession = () => {
+//   const expirationTime = new Date().getTime() + 10 * 60 * 1000;
+//   localStorage.setItem("tokenExpiration", expirationTime.toString());
+// };
 
-const checkTokenExpiration = () => {
-  const expirationTime = localStorage.getItem("tokenExpiration");
-  if (!expirationTime) return true;
-  return new Date().getTime() > parseInt(expirationTime, 10);
-};
+// const checkTokenExpiration = () => {
+//   const expirationTime = localStorage.getItem("tokenExpiration");
+//   if (!expirationTime) return true;
+//   return new Date().getTime() > parseInt(expirationTime, 10);
+// };
 
 const AdminLayout = ({ children, loading }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Check auth status
+  // Check auth status (only checks if empId exists; inactivity auto-logout commented out)
   const checkAuth = () => {
     const token = localStorage.getItem("empId");
-    const isExpired = checkTokenExpiration();
+    // const isExpired = checkTokenExpiration();
 
-    if ((!token || isExpired) && location.pathname !== "/login") {
+    if (!token && location.pathname !== "/login") {
       localStorage.removeItem("empId");
       localStorage.removeItem("role");
       localStorage.removeItem("tokenExpiration");
 
       navigate("/login", {
         state: {
-          sessionExpired: isExpired,
+          // sessionExpired: isExpired,
           from: location.pathname
         }
       });
@@ -90,32 +91,27 @@ const AdminLayout = ({ children, loading }) => {
   };
 
   useEffect(() => {
-    // Refresh session on initial load and route changes
-    refreshSession();
+    checkAuth();
 
-    // Set up activity listeners
-    const handleActivity = () => refreshSession();
-    const events = ['mousedown', 'keypress', 'scroll', 'touchstart'];
-
-    events.forEach(event => {
-      window.addEventListener(event, handleActivity);
-    });
-
-    // Check auth periodically
-    const authInterval = setInterval(checkAuth, 60000);
-
-    return () => {
-      events.forEach(event => {
-        window.removeEventListener(event, handleActivity);
-      });
-      clearInterval(authInterval);
-    };
+    // Inactivity auto-logout listeners and timer commented out
+    // refreshSession();
+    // const handleActivity = () => refreshSession();
+    // const events = ['mousedown', 'keypress', 'scroll', 'touchstart'];
+    // events.forEach(event => {
+    //   window.addEventListener(event, handleActivity);
+    // });
+    // const authInterval = setInterval(checkAuth, 60000);
+    // return () => {
+    //   events.forEach(event => {
+    //     window.removeEventListener(event, handleActivity);
+    //   });
+    //   clearInterval(authInterval);
+    // };
   }, [navigate, location.pathname]);
 
-  // Refresh session on route changes
-  useEffect(() => {
-    refreshSession();
-  }, [location.pathname]);
+  // useEffect(() => {
+  //   refreshSession();
+  // }, [location.pathname]);
 
   return (
     <div className="app">
@@ -214,6 +210,7 @@ const RoutesWithPreloader = ({ role }) => {
     '/lead-form',
     '/lead-table',
     '/lead-edit',
+    '/daily-leads',
     '/adjustment-form',
     '/adjustment-table',
     '/adjustment-edit',
@@ -315,6 +312,7 @@ const RoutesWithPreloader = ({ role }) => {
                     <Route path="/lead-form" element={<LeadForm />} />
                     <Route path="/lead-table" element={<LeadTable />} />
                     <Route path="/lead-edit/:id" element={<LeadEdit />} />
+                    <Route path="/daily-leads" element={<DailyLeads />} />
                     <Route path="/search-leads" element={<SearchLeads />} />
                     <Route path="/adjustment-form" element={<Adjustment />} />
                     <Route path="/adjustment-table" element={<AdjustmentTable />} />

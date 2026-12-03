@@ -70,6 +70,11 @@ const Topbar = () => {
           path: "/requirements-table",
           roles: ["Superadmin"],
         },
+        {
+          label: "Leads",
+          path: "/daily-leads",
+          roles: ["Superadmin"],
+        },
       ],
     },
     {
@@ -260,7 +265,10 @@ const Topbar = () => {
                 <Link
                   key={subItem.path}
                   to={subItem.path}
-                  onClick={() => isMobile && setIsMobileMenuOpen(false)}
+                  onClick={() => {
+                    setOpenSubMenu(null);
+                    if (isMobile) setIsMobileMenuOpen(false);
+                  }}
                   className={`
                     block px-4 py-2
                     ${

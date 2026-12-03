@@ -89,6 +89,8 @@ const placesRoutes = require("./routes/placesRoutes");
 const placeDetailsRoute = require("./routes/placeDetailsRoute");
 const emailOTP = require("./routes/emailotpRoute");
 const previewRoutes = require("./routes/previewRoutes");
+const dailyFeedRoutes = require("./routes/dailyFeedRoutes");
+const { startDailyFeedScheduler } = require("./utils/dailyFeedService");
 
 // ✅ NEW GOOGLE AUTH ROUTE
 const googleAuthRoutes = require("./routes/googleAuthRoutes");
@@ -115,6 +117,7 @@ app.use("/quotation", quotationRoutes);
 app.use("/api", placesRoutes);
 app.use("/api/place-details", placeDetailsRoute);
 app.use("/api/preview", previewRoutes);
+app.use("/api/daily-feeds", dailyFeedRoutes);
 
 // 🔐 AUTH ROUTES
 app.use("/auth", googleAuthRoutes);              // ✅ Google Login
@@ -130,6 +133,7 @@ app.use("/task", taskRouter);
 
 // ---------------- DB ----------------
 db();
+startDailyFeedScheduler();
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
