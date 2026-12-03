@@ -280,7 +280,7 @@ const LoginPage = () => {
                 pattern="\d{6}"
                 title="Please enter a 6-digit OTP"
               />
-              <div className="mt-4 text-right">
+              {/* <div className="mt-4 text-right">
                 <button
                   type="button"
                   onClick={handleResendOTP}
@@ -293,7 +293,7 @@ const LoginPage = () => {
                 >
                   {countdown > 0 ? `Resend OTP in ${countdown}s` : "Resend OTP"}
                 </button>
-              </div>
+              </div> */}
             </div>
           )}
 
