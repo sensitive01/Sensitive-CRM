@@ -214,7 +214,7 @@ const LoginPage = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold mb-1">
-                    Your OTP (Dev Mode):
+                    Your Login OTP:
                   </p>
                   <p className="text-lg font-bold tracking-wider">
                     {displayOtp}
@@ -265,7 +265,7 @@ const LoginPage = () => {
                 htmlFor="otp"
                 className="block mb-2 text-sm font-medium text-white"
               >
-                OTP (Check your email)
+                Enter OTP
               </label>
               <input
                 type="text"

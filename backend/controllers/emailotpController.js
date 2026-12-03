@@ -35,16 +35,17 @@ const sendOTP = async (req, res) => {
       expiry: Date.now() + 5 * 60 * 1000
     });
 
-    await sendEmail({
-      to: email,
-      subject: "Your Login Verification Code",
-      html: `<h2>Your OTP is ${otp}</h2><p>Valid for 5 minutes.</p>`
-    });
+    // Email sending disabled for now; OTP is returned for on-screen display
+    // await sendEmail({
+    //   to: email,
+    //   subject: "Your Login Verification Code",
+    //   html: `<h2>Your OTP is ${otp}</h2><p>Valid for 5 minutes.</p>`
+    // });
 
-    console.log("OTP sent successfully",otp);
+    console.log("OTP generated:", otp);
 
     return res.status(200).json({
-      message: "OTP sent successfully",
+      message: "OTP generated successfully",
       otp
     });
 
