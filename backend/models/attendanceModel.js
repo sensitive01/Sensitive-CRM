@@ -10,6 +10,9 @@ const attendanceSchema = new mongoose.Schema({
   logouttime: { type: String },
   workReport: { type: String },
   attachment: { type: String },                
-}, { timestamps: true });                     
+}, { timestamps: true });
+
+attendanceSchema.index({ createdAt: -1 });
+attendanceSchema.index({ employeeId: 1, createdAt: -1 });
 
 module.exports = mongoose.models.AttendanceModel || mongoose.model('AttendanceModel', attendanceSchema);

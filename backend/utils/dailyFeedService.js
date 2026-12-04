@@ -151,6 +151,8 @@ async function lookupDomainRDAP(domain, retries = 2) {
       state: registrant.address || "",
       registrationDate: events.registration || "",
       expiryDate: events.expiration || "",
+      lastUpdated: events["last changed"] || "",
+      dnssec: data.secureDNS?.delegationSigned ? "Signed" : "Unsigned",
       domainStatus: (data.status || []).join("; "),
       nameservers: (data.nameservers || []).map((ns) => ns.ldhName).join("; "),
     };
@@ -206,11 +208,57 @@ function extractEmailsFromHtml(html) {
   return filtered[0] || "";
 }
 
+function extractSiteTitleFromHtml(html) {
+  if (!html) return "";
+  const match = String(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  if (!match || !match[1]) return "";
+  return match[1]
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 140);
+}
+
+function formatGooglePlaceTypes(types) {
+  if (!Array.isArray(types)) return "";
+  const ignored = new Set(["point_of_interest", "establishment", "premise", "subpremise"]);
+  return types
+    .filter((t) => t && !ignored.has(t))
+    .slice(0, 3)
+    .map((t) =>
+      t
+        .split("_")
+        .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+        .join(" ")
+    )
+    .join(", ");
+}
+
+function applyEnrichmentFields(target, enrichment) {
+  if (!target || !enrichment) return;
+  if (enrichment.address && !target.address) target.address = enrichment.address;
+  if (enrichment.industry && !target.industry) target.industry = enrichment.industry;
+  if (enrichment.siteTitle && !target.siteTitle) target.siteTitle = enrichment.siteTitle;
+  if (enrichment.googleMapsUrl && !target.googleMapsUrl) {
+    target.googleMapsUrl = enrichment.googleMapsUrl;
+  }
+  if (enrichment.googleRating && !target.googleRating) {
+    target.googleRating = enrichment.googleRating;
+  }
+}
+
 async function scrapeWebsiteContact(domainOrUrl) {
-  if (!domainOrUrl) return { phone: "", email: "" };
+  if (!domainOrUrl) return { phone: "", email: "", siteTitle: "" };
   const baseUrl = domainOrUrl.startsWith("http")
     ? domainOrUrl.replace(/\/$/, "")
     : `https://${domainOrUrl}`;
+
+  let siteTitle = "";
+  let foundEmail = "";
 
   for (const targetUrl of [baseUrl, `${baseUrl}/contact`, `${baseUrl}/contact-us`]) {
     try {
@@ -220,16 +268,18 @@ async function scrapeWebsiteContact(domainOrUrl) {
       });
       if (!response.ok) continue;
       const html = await response.text();
+      if (!siteTitle) siteTitle = extractSiteTitleFromHtml(html);
       const phones = extractIndianPhonesFromHtml(html);
       const email = extractEmailsFromHtml(html);
-      if (phones.length > 0 || email) {
-        return { phone: phones.join(" | "), email };
+      if (email && !foundEmail) foundEmail = email;
+      if (phones.length > 0) {
+        return { phone: phones.join(" | "), email: foundEmail, siteTitle };
       }
     } catch (_) {
       // Ignore unreachable or newly parked domains without websites yet
     }
   }
-  return { phone: "", email: "" };
+  return { phone: "", email: foundEmail, siteTitle };
 }
 
 const GENERIC_COMPANY_WORDS = new Set([
@@ -279,23 +329,40 @@ async function enrichPhoneWithGooglePlaces(businessName, locationHint = "") {
 
     const detailsUrl = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${encodeURIComponent(
       candidate.place_id
-    )}&fields=formatted_phone_number,international_phone_number,website&key=${apiKey}`;
+    )}&fields=formatted_phone_number,international_phone_number,website,formatted_address,types,url,rating,user_ratings_total&key=${apiKey}`;
     const detailsRes = await axios.get(detailsUrl, { timeout: 6000 });
     const result = detailsRes.data?.result || {};
+    const ratingStr = result.rating
+      ? `${result.rating}${result.user_ratings_total ? ` (${result.user_ratings_total} reviews)` : ""}`
+      : "";
 
     return {
       phone: result.international_phone_number || result.formatted_phone_number || "",
       website: result.website || "",
+      address: result.formatted_address || "",
+      industry: formatGooglePlaceTypes(result.types),
+      googleMapsUrl: result.url || "",
+      googleRating: ratingStr,
     };
   } catch (_) {
-    return { phone: "", website: "" };
+    return {
+      phone: "",
+      website: "",
+      address: "",
+      industry: "",
+      googleMapsUrl: "",
+      googleRating: "",
+    };
   }
 }
 
 async function resolveBestPhone({ domain, companyName, state, registrantPhone, existingEmail }) {
+  const extras = { siteTitle: "", address: "", industry: "", googleMapsUrl: "", googleRating: "" };
+
   // 1. Try live website/WhatsApp contact scraping first (free)
   if (domain) {
     const webContact = await scrapeWebsiteContact(domain);
+    applyEnrichmentFields(extras, webContact);
     if (webContact.email && !existingEmail) {
       existingEmail = webContact.email;
     }
@@ -304,6 +371,7 @@ async function resolveBestPhone({ domain, companyName, state, registrantPhone, e
         phone: webContact.phone,
         phoneSource: "Website",
         email: existingEmail || "",
+        ...extras,
       };
     }
   }
@@ -311,18 +379,23 @@ async function resolveBestPhone({ domain, companyName, state, registrantPhone, e
   // 2. Try Google Places lookup if we have a non-generic company name
   if (companyName && getDistinctiveTokens(companyName).length > 0) {
     const gPlaces = await enrichPhoneWithGooglePlaces(companyName, state);
-    if (gPlaces.phone) {
+    applyEnrichmentFields(extras, gPlaces);
+    if (gPlaces.phone || gPlaces.website || gPlaces.googleMapsUrl) {
       let finalEmail = existingEmail || "";
-      if (!finalEmail && gPlaces.website) {
+      if (gPlaces.website && (!finalEmail || !extras.siteTitle)) {
         const gpSite = await scrapeWebsiteContact(gPlaces.website);
-        finalEmail = gpSite.email || "";
+        applyEnrichmentFields(extras, gpSite);
+        if (!finalEmail) finalEmail = gpSite.email || "";
       }
-      return {
-        phone: gPlaces.phone,
-        phoneSource: "Google Places",
-        email: finalEmail,
-        website: gPlaces.website || "",
-      };
+      if (gPlaces.phone) {
+        return {
+          phone: gPlaces.phone,
+          phoneSource: "Google Places",
+          email: finalEmail,
+          website: gPlaces.website || "",
+          ...extras,
+        };
+      }
     }
   }
 
@@ -332,10 +405,11 @@ async function resolveBestPhone({ domain, companyName, state, registrantPhone, e
       phone: registrantPhone,
       phoneSource: "RDAP (Registrant)",
       email: existingEmail || "",
+      ...extras,
     };
   }
 
-  return { phone: "", phoneSource: "", email: existingEmail || "" };
+  return { phone: "", phoneSource: "", email: existingEmail || "", ...extras };
 }
 
 function parseCsvText(csvText) {
@@ -436,6 +510,11 @@ function normalizeExternalRow(source, raw, feedProvider) {
       roc: pick(["roc", "RoC", "ROC", "CompanyROCcode", "Registrar_of_Companies", "registrar_of_companies"]),
       companyClass: pick(["companyClass", "CompanyClass", "class", "Class", "Company_Class"]),
       companyCategory: pick(["companyCategory", "CompanyCategory", "category", "Category", "Company_Category"]),
+      companySubCategory: pick(["companySubCategory", "CompanySubCategory", "subCategory", "SubCategory"]),
+      companyStatus: pick(["companyStatus", "CompanyStatus", "status", "Status"]),
+      listingStatus: pick(["listingStatus", "Listingstatus", "ListingStatus", "listing_status"]),
+      nicCode: pick(["nicCode", "nic_code", "NICCode", "nic"]),
+      industry: pick(["industry", "CompanyIndustrialClassification", "industrialClassification", "activity"]),
       authorizedCapital: pick(["authorizedCapital", "AuthorizedCapital", "authorized_capital", "Authorized_Capital", "Authorised_Capital"]),
       paidUpCapital: pick(["paidUpCapital", "PaidupCapital", "paid_up_capital", "Paidup_Capital"]),
       registrationDate: pick([
@@ -478,6 +557,29 @@ function normalizeExternalRow(source, raw, feedProvider) {
   return null;
 }
 
+function isQualityBusinessDomain(domain) {
+  const parts = String(domain || "").toLowerCase().split(".");
+  if (parts.length < 2) return false;
+  const root = parts[0];
+  if (!root || root.length < 4 || root.length > 32) return false;
+  if (root.startsWith("xn--") || root.startsWith("0") || root.includes("000")) return false;
+  if ((root.match(/-/g) || []).length > 2) return false;
+  // Require at least 3 consecutive letters (skips bot hashes like 0-yi9-9jvbb-2cup)
+  if (!/[a-z]{3,}/.test(root)) return false;
+  const digitCount = (root.match(/\d/g) || []).length;
+  if (digitCount > Math.floor(root.length * 0.35)) return false;
+  return true;
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 async function syncDomains({ limit = 20, tld = ".in", enrichPhones = true } = {}) {
   const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 60);
   const tldFilter = (tld || ".in").trim().toLowerCase();
@@ -508,7 +610,15 @@ async function syncDomains({ limit = 20, tld = ".in", enrichPhones = true } = {}
   let filteredDomains = rawDomains.filter((d) => d.includes("."));
   if (tldFilter && tldFilter !== "all") {
     filteredDomains = filteredDomains.filter((d) => d.endsWith(tldFilter));
+  } else {
+    // When All TLDs is chosen, focus on clean business extensions rather than spam TLDs
+    const businessTlds = [".in", ".com", ".co.in", ".org", ".net", ".io", ".ai"];
+    filteredDomains = filteredDomains.filter((d) =>
+      businessTlds.some((ext) => d.endsWith(ext))
+    );
   }
+
+  filteredDomains = filteredDomains.filter(isQualityBusinessDomain);
 
   // Filter out domains already stored in MongoDB
   const existingKeys = new Set(
@@ -519,9 +629,10 @@ async function syncDomains({ limit = 20, tld = ".in", enrichPhones = true } = {}
     ).map((doc) => doc.domain)
   );
 
-  const pendingDomains = filteredDomains
-    .filter((d) => !existingKeys.has(d))
-    .slice(0, safeLimit);
+  // Shuffle across A-Z so we don't always grab 000/aaa rows at the top of the alphabetical file
+  const pendingDomains = shuffleArray(
+    filteredDomains.filter((d) => !existingKeys.has(d))
+  ).slice(0, safeLimit);
 
   let inserted = 0;
   let phonesFound = 0;
@@ -544,17 +655,14 @@ async function syncDomains({ limit = 20, tld = ".in", enrichPhones = true } = {}
           // Only hit Google Places up to 10 times per sync to stay inside free tier
           const allowGoogle = googleCalls < 10;
           const webContact = await scrapeWebsiteContact(domain);
+          applyEnrichmentFields(phoneInfo, webContact);
           if (webContact.email && !phoneInfo.email) {
             phoneInfo.email = webContact.email;
           }
 
           if (webContact.phone) {
-            phoneInfo = {
-              phone: webContact.phone,
-              phoneSource: "Website",
-              email: phoneInfo.email || "",
-              website: `https://${domain}`,
-            };
+            phoneInfo.phone = webContact.phone;
+            phoneInfo.phoneSource = "Website";
           } else if (
             allowGoogle &&
             rdap.companyName &&
@@ -562,18 +670,18 @@ async function syncDomains({ limit = 20, tld = ".in", enrichPhones = true } = {}
           ) {
             googleCalls++;
             const gp = await enrichPhoneWithGooglePlaces(rdap.companyName, rdap.state);
+            applyEnrichmentFields(phoneInfo, gp);
             let extraEmail = phoneInfo.email || "";
-            if (!extraEmail && gp.website) {
+            if (gp.website && (!extraEmail || !phoneInfo.siteTitle)) {
               const gpSite = await scrapeWebsiteContact(gp.website);
-              extraEmail = gpSite.email || "";
+              applyEnrichmentFields(phoneInfo, gpSite);
+              if (!extraEmail) extraEmail = gpSite.email || "";
             }
             if (gp.phone) {
-              phoneInfo = {
-                phone: gp.phone,
-                phoneSource: "Google Places",
-                email: extraEmail,
-                website: gp.website || `https://${domain}`,
-              };
+              phoneInfo.phone = gp.phone;
+              phoneInfo.phoneSource = "Google Places";
+              phoneInfo.email = extraEmail;
+              phoneInfo.website = gp.website || `https://${domain}`;
             } else if (extraEmail) {
               phoneInfo.email = extraEmail;
             }
@@ -593,9 +701,16 @@ async function syncDomains({ limit = 20, tld = ".in", enrichPhones = true } = {}
           phone: phoneInfo.phone || "",
           phoneSource: phoneInfo.phoneSource || "",
           email: phoneInfo.email || "",
+          address: phoneInfo.address || "",
+          industry: phoneInfo.industry || "",
+          siteTitle: phoneInfo.siteTitle || "",
+          googleMapsUrl: phoneInfo.googleMapsUrl || "",
+          googleRating: phoneInfo.googleRating || "",
           state: rdap.state || "",
           registrationDate: rdap.registrationDate || today,
           expiryDate: rdap.expiryDate || "",
+          lastUpdated: rdap.lastUpdated || "",
+          dnssec: rdap.dnssec || "",
           domainStatus: rdap.domainStatus || "",
           nameservers: rdap.nameservers || "",
           fetchedDate: today,
@@ -705,6 +820,7 @@ async function syncMCA({ limit = 50, enrichPhones = true, mcaState } = {}) {
     if (enrichPhones && !doc.phone && googleCalls < 10) {
       googleCalls++;
       const gp = await enrichPhoneWithGooglePlaces(doc.companyName, doc.state || doc.city);
+      applyEnrichmentFields(doc, gp);
       if (gp.phone) {
         doc.phone = gp.phone;
         doc.phoneSource = "Google Places";
@@ -712,6 +828,7 @@ async function syncMCA({ limit = 50, enrichPhones = true, mcaState } = {}) {
       if (gp.website && !doc.website) {
         doc.website = gp.website;
         const gpSite = await scrapeWebsiteContact(gp.website);
+        applyEnrichmentFields(doc, gpSite);
         if (gpSite.email && !doc.email) doc.email = gpSite.email;
         if (gpSite.phone && !doc.phone) {
           doc.phone = gpSite.phone;
@@ -778,6 +895,7 @@ async function syncGST({ limit = 50, enrichPhones = true } = {}) {
     if (enrichPhones && !doc.phone && googleCalls < 10) {
       googleCalls++;
       const gp = await enrichPhoneWithGooglePlaces(doc.companyName, doc.state || doc.city);
+      applyEnrichmentFields(doc, gp);
       if (gp.phone) {
         doc.phone = gp.phone;
         doc.phoneSource = "Google Places";

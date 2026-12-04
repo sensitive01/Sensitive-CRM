@@ -148,6 +148,8 @@ const RoutesWithPreloader = ({ role }) => {
       '/project',
       '/client-table',
       '/lead-table',
+      '/daily-leads',
+      '/converted-leads',
       '/search-leads',
       '/adjustment-table',
       '/payments-table',
@@ -160,12 +162,12 @@ const RoutesWithPreloader = ({ role }) => {
 
     if (loadingRoutes.includes(location.pathname)) {
       setLoading(true);
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         setLoading(false);
       }, 2000);
-    } else {
-      setLoading(false);
+      return () => clearTimeout(timer);
     }
+    setLoading(false);
   }, [location]);
 
   const employeeRoutes = [
@@ -211,6 +213,7 @@ const RoutesWithPreloader = ({ role }) => {
     '/lead-table',
     '/lead-edit',
     '/daily-leads',
+    '/converted-leads',
     '/adjustment-form',
     '/adjustment-table',
     '/adjustment-edit',
@@ -312,7 +315,11 @@ const RoutesWithPreloader = ({ role }) => {
                     <Route path="/lead-form" element={<LeadForm />} />
                     <Route path="/lead-table" element={<LeadTable />} />
                     <Route path="/lead-edit/:id" element={<LeadEdit />} />
-                    <Route path="/daily-leads" element={<DailyLeads />} />
+                    <Route path="/daily-leads" element={<DailyLeads key="daily" initialLeadView="daily" />} />
+                    <Route
+                      path="/converted-leads"
+                      element={<DailyLeads key="converted" initialLeadView="converted" />}
+                    />
                     <Route path="/search-leads" element={<SearchLeads />} />
                     <Route path="/adjustment-form" element={<Adjustment />} />
                     <Route path="/adjustment-table" element={<AdjustmentTable />} />

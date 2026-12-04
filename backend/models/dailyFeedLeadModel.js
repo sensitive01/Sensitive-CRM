@@ -24,18 +24,28 @@ const dailyFeedLeadSchema = new mongoose.Schema(
     address: { type: String, default: "" },
     registrationDate: { type: String, default: "" },
     expiryDate: { type: String, default: "" },
+    industry: { type: String, default: "" },
+    siteTitle: { type: String, default: "" },
+    googleMapsUrl: { type: String, default: "" },
+    googleRating: { type: String, default: "" },
 
     // Domain-specific fields
     domain: { type: String, default: "" },
     registrar: { type: String, default: "" },
     nameservers: { type: String, default: "" },
     domainStatus: { type: String, default: "" },
+    lastUpdated: { type: String, default: "" },
+    dnssec: { type: String, default: "" },
 
     // MCA-specific fields
     cin: { type: String, default: "" },
     roc: { type: String, default: "" },
     companyClass: { type: String, default: "" },
     companyCategory: { type: String, default: "" },
+    companySubCategory: { type: String, default: "" },
+    companyStatus: { type: String, default: "" },
+    listingStatus: { type: String, default: "" },
+    nicCode: { type: String, default: "" },
     authorizedCapital: { type: String, default: "" },
     paidUpCapital: { type: String, default: "" },
     directors: { type: String, default: "" },
@@ -59,6 +69,11 @@ const dailyFeedLeadSchema = new mongoose.Schema(
       ref: "Lead",
       default: null,
     },
+    convertedById: { type: String, default: "" },
+    convertedByName: { type: String, default: "" },
+    convertedByEmpId: { type: String, default: "" },
+    convertedByRole: { type: String, default: "" },
+    convertedAt: { type: Date, default: null },
     fetchedDate: {
       type: String,
       index: true,
@@ -70,5 +85,10 @@ const dailyFeedLeadSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+dailyFeedLeadSchema.index({ createdAt: -1 });
+dailyFeedLeadSchema.index({ source: 1, createdAt: -1 });
+dailyFeedLeadSchema.index({ crmStatus: 1, createdAt: -1 });
+dailyFeedLeadSchema.index({ fetchedDate: 1, createdAt: -1 });
 
 module.exports = mongoose.model("DailyFeedLead", dailyFeedLeadSchema);

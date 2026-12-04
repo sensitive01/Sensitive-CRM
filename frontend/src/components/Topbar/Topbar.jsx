@@ -73,7 +73,7 @@ const Topbar = () => {
         {
           label: "Leads",
           path: "/daily-leads",
-          roles: ["Superadmin"],
+          roles: ["Superadmin", "Lead"],
         },
       ],
     },
@@ -217,12 +217,29 @@ const Topbar = () => {
     }
   };
 
+  const isAdminRole = (userRole) => {
+    const normalized = String(userRole || "").trim().toLowerCase();
+    return ["superadmin", "super admin", "admin", "hr admin"].includes(normalized);
+  };
+
+  const hasRoleAccess = (allowedRoles) => {
+    if (!allowedRoles || allowedRoles.length === 0) return true;
+    const normalized = String(role || "").trim().toLowerCase();
+    if (
+      isAdminRole(normalized) &&
+      allowedRoles.some((allowed) => allowed.toLowerCase() === "superadmin")
+    ) {
+      return true;
+    }
+    return allowedRoles.some((allowed) => allowed.toLowerCase() === normalized);
+  };
+
   const renderMenuItem = (item, isMobile = false) => {
     const ItemIcon = item.icon;
 
     if (item.subMenu) {
-      const visibleSubItems = item.subMenu.filter(
-        (subItem) => !subItem.roles || subItem.roles.includes(role),
+      const visibleSubItems = item.subMenu.filter((subItem) =>
+        hasRoleAccess(subItem.roles),
       );
       if (visibleSubItems.length === 0) return null;
 
@@ -287,7 +304,7 @@ const Topbar = () => {
       );
     }
 
-    if (item.roles && !item.roles.includes(role)) return null;
+    if (!hasRoleAccess(item.roles)) return null;
 
     return (
       <Link
@@ -309,7 +326,7 @@ const Topbar = () => {
     );
   };
 
-  if (role !== "Superadmin" && window.innerWidth <= 768) {
+  if (!isAdminRole(role) && window.innerWidth <= 768) {
     return (
       <div className="fixed inset-0 bg-gray-800 text-white flex items-center justify-center p-4">
         <div className="text-center max-w-sm">

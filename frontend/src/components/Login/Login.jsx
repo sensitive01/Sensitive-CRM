@@ -129,11 +129,9 @@ const LoginPage = () => {
 
       const from =
         location.state?.from ||
-        (role === "employee"
+        (String(role || "").toLowerCase() === "employee"
           ? "/attendance-form"
-          : role === "Superadmin" || role === "Lead"
-          ? "/dashboard"
-          : "/attendance-form");
+          : "/dashboard");
 
       navigate(from, { replace: true });
     }

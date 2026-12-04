@@ -56,12 +56,12 @@ exports.getAllAttendance = async (req, res) => {
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).json({ message: "Invalid ID format" });
         }
-        console.log("GET Attendance Records:", id); 
-        const empdata = await employeeSchema.findById(id, { role: 1, empId: 1 }); 
+
+        const empdata = await employeeSchema.findById(id, { role: 1, empId: 1 }).lean(); 
         let isAdmin = false;
 
         if (!empdata) { 
-            const superadminData = await Admin.findById(id);
+            const superadminData = await Admin.findById(id, { _id: 1 }).lean();
             if (superadminData) {
                 isAdmin = true;
             } else {
@@ -71,35 +71,136 @@ exports.getAllAttendance = async (req, res) => {
             isAdmin = true;
         }
 
-        let attendanceRecords; 
-        if (isAdmin) { 
-            attendanceRecords = await attendanceModel.find().sort({ createdAt: -1 }); 
-        } else { 
-            attendanceRecords = await attendanceModel.find({ 
-                $or: [
-                    { employeeId: empdata._id },
-                    { employeeId: empdata.empId }
-                ]
-            }).sort({ createdAt: -1 }); 
-        } 
+        const isPaginated =
+            req.query.paginated === "true" ||
+            req.query.page !== undefined ||
+            req.query.limit !== undefined ||
+            req.query.exportAll === "true";
 
-        // Map ObjectIds to string empIds for older records
-        const allEmployees = await employeeSchema.find({}, { _id: 1, empId: 1 });
-        const empIdMap = {};
-        allEmployees.forEach(emp => {
-            empIdMap[emp._id.toString()] = emp.empId;
-        });
-
-        const formattedRecords = attendanceRecords.map(record => {
-            const recordObj = record.toObject();
-            if (mongoose.Types.ObjectId.isValid(recordObj.employeeId)) {
-                recordObj.employeeId = empIdMap[recordObj.employeeId] || recordObj.employeeId;
+        const mapLegacyEmployeeIds = async (records) => {
+            const objectIds = [
+                ...new Set(
+                    records
+                        .map((r) => r.employeeId)
+                        .filter((val) => val && mongoose.Types.ObjectId.isValid(val))
+                ),
+            ];
+            let empIdMap = {};
+            if (objectIds.length > 0) {
+                const emps = await employeeSchema
+                    .find({ _id: { $in: objectIds } }, { _id: 1, empId: 1 })
+                    .lean();
+                emps.forEach((emp) => {
+                    empIdMap[emp._id.toString()] = emp.empId;
+                });
             }
-            return recordObj;
-        });
+            return records.map((record) => {
+                if (record.employeeId && mongoose.Types.ObjectId.isValid(record.employeeId)) {
+                    return {
+                        ...record,
+                        employeeId: empIdMap[record.employeeId.toString()] || record.employeeId,
+                    };
+                }
+                return record;
+            });
+        };
 
-        console.log("GET Attendance Records returned", formattedRecords.length); 
-        res.status(200).json(formattedRecords); 
+        const scopeCondition = isAdmin
+            ? null
+            : {
+                  $or: [
+                      { employeeId: empdata._id },
+                      { employeeId: empdata._id.toString() },
+                      { employeeId: empdata.empId },
+                  ],
+              };
+
+        if (!isPaginated) {
+            const attendanceRecords = await attendanceModel
+                .find(scopeCondition || {})
+                .sort({ createdAt: -1 })
+                .lean();
+            const formattedRecords = await mapLegacyEmployeeIds(attendanceRecords);
+            return res.status(200).json(formattedRecords);
+        }
+
+        const andConditions = [];
+        if (scopeCondition) andConditions.push(scopeCondition);
+
+        const { search, startDate, endDate, todayOnly, exportAll } = req.query;
+
+        if (todayOnly === "true" && !startDate && !endDate) {
+            const todayStr = new Date().toISOString().split("T")[0];
+            andConditions.push({
+                createdAt: {
+                    $gte: new Date(`${todayStr}T00:00:00.000Z`),
+                    $lte: new Date(`${todayStr}T23:59:59.999Z`),
+                },
+            });
+        } else if (startDate || endDate) {
+            const dateRange = {};
+            if (startDate) {
+                const start = new Date(`${startDate}T00:00:00.000Z`);
+                if (!isNaN(start)) dateRange.$gte = start;
+            }
+            if (endDate) {
+                const end = new Date(`${endDate}T23:59:59.999Z`);
+                if (!isNaN(end)) dateRange.$lte = end;
+            }
+            if (Object.keys(dateRange).length > 0) {
+                andConditions.push({ createdAt: dateRange });
+            }
+        }
+
+        const cleanSearch = typeof search === "string" ? search.trim() : "";
+        if (cleanSearch) {
+            const escaped = cleanSearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const searchRegex = new RegExp(escaped, "i");
+            const matchingEmps = await employeeSchema
+                .find({ $or: [{ empId: searchRegex }, { name: searchRegex }] }, { _id: 1 })
+                .lean();
+            const matchingObjectIds = matchingEmps.flatMap((e) => [e._id, e._id.toString()]);
+
+            const searchOr = [
+                { employeeName: searchRegex },
+                { employeeId: searchRegex },
+                { workReport: searchRegex },
+                { logintime: searchRegex },
+                { logouttime: searchRegex },
+            ];
+            if (matchingObjectIds.length > 0) {
+                searchOr.push({ employeeId: { $in: matchingObjectIds } });
+            }
+            andConditions.push({ $or: searchOr });
+        }
+
+        const query = andConditions.length > 0 ? { $and: andConditions } : {};
+        const pageNum = Math.max(parseInt(req.query.page, 10) || 1, 1);
+        const limitNum =
+            exportAll === "true"
+                ? 10000
+                : Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 200);
+        const skip = exportAll === "true" ? 0 : (pageNum - 1) * limitNum;
+
+        const [total, rawRecords] = await Promise.all([
+            attendanceModel.countDocuments(query),
+            attendanceModel
+                .find(query)
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limitNum)
+                .lean(),
+        ]);
+
+        const formattedRecords = await mapLegacyEmployeeIds(rawRecords);
+
+        res.status(200).json({
+            data: formattedRecords,
+            total,
+            page: pageNum,
+            limit: limitNum,
+            totalPages: Math.max(Math.ceil(total / limitNum), 1),
+        });
     } 
     catch (error) { 
         console.error("Error fetching attendance:", error); 

@@ -41,13 +41,23 @@ class ErrorBoundary extends React.Component {
 
 const AttendanceTableContent = () => {
     const employeeId = localStorage.getItem("empId");
-    const [allAttendanceRecords, setAllAttendanceRecords] = useState([]);
     const [attendanceRecords, setAttendanceRecords] = useState([]);
+    const [totalRecords, setTotalRecords] = useState(0);
+    const [totalPages, setTotalPages] = useState(1);
     const [loading, setLoading] = useState(true);
+    const [fetching, setFetching] = useState(false);
+    const [exporting, setExporting] = useState(false);
     const [error, setError] = useState(null);
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
+    const [searchText, setSearchText] = useState("");
+    const [debouncedSearch, setDebouncedSearch] = useState("");
     const [isFilterApplied, setIsFilterApplied] = useState(false);
+    const [appliedFilters, setAppliedFilters] = useState({
+        startDate: "",
+        endDate: "",
+        todayOnly: true,
+    });
     const [role, setRole] = useState(localStorage.getItem("role") || "Superadmin");
 
     const [showWorkReportModal, setShowWorkReportModal] = useState(false);
@@ -57,22 +67,29 @@ const AttendanceTableContent = () => {
     const [showDetailsModal, setShowDetailsModal] = useState(false);
     const [currentRecordDetails, setCurrentRecordDetails] = useState(null);
 
+    const parseTimeToDate = (timeString, baseDateValue) => {
+        if (!timeString) return null;
+        const directDate = new Date(timeString);
+        if (!isNaN(directDate)) return directDate;
+
+        if (typeof timeString !== "string") return null;
+        const timeMatch = timeString.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?$/i);
+        if (!timeMatch) return null;
+
+        const base = baseDateValue ? new Date(baseDateValue) : new Date();
+        const date = !isNaN(base) ? new Date(base) : new Date();
+        let hrs = parseInt(timeMatch[1], 10);
+        const meridiem = timeMatch[4] ? timeMatch[4].toUpperCase() : "";
+        if (meridiem === "PM" && hrs < 12) hrs += 12;
+        if (meridiem === "AM" && hrs === 12) hrs = 0;
+        date.setHours(hrs, parseInt(timeMatch[2], 10), parseInt(timeMatch[3] || 0, 10), 0);
+        return date;
+    };
+
     const formatTimeFull = (timeString) => {
         if (!timeString) return null;
-        let date = new Date(timeString);
-        if (isNaN(date)) {
-            // Check if it's HH:MM:SS or HH:MM format
-            const timeMatch = timeString.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?$/i);
-            if (timeMatch) {
-                date = new Date();
-                let hrs = parseInt(timeMatch[1], 10);
-                if (timeMatch[4] && timeMatch[4].toUpperCase() === "PM" && hrs < 12) hrs += 12;
-                if (timeMatch[4] && timeMatch[4].toUpperCase() === "AM" && hrs === 12) hrs = 0;
-                date.setHours(hrs, parseInt(timeMatch[2], 10), parseInt(timeMatch[3] || 0, 10));
-            } else {
-                return timeString;
-            }
-        }
+        const date = parseTimeToDate(timeString);
+        if (!date) return timeString;
         let hours = date.getHours();
         const minutes = date.getMinutes().toString().padStart(2, "0");
         const seconds = date.getSeconds().toString().padStart(2, "0");
@@ -80,6 +97,27 @@ const AttendanceTableContent = () => {
         hours = hours % 12 || 12;
         const paddedHours = hours.toString().padStart(2, "0");
         return `${paddedHours}:${minutes}:${seconds} ${ampm}`.toUpperCase();
+    };
+
+    const getWorkingMinutes = (record) => {
+        if (!record || !record.logouttime) return -1;
+        const loginDate = parseTimeToDate(record.logintime || record.createdAt, record.createdAt);
+        const logoutDate = parseTimeToDate(record.logouttime, record.createdAt);
+        if (!loginDate || !logoutDate) return -1;
+
+        let diffMs = logoutDate.getTime() - loginDate.getTime();
+        if (diffMs < 0 && typeof record.logouttime === "string" && !record.logouttime.includes("T")) {
+            diffMs += 24 * 60 * 60 * 1000;
+        }
+        if (diffMs < 0) return -1;
+        return Math.floor(diffMs / 60000);
+    };
+
+    const formatWorkingHours = (totalMinutes) => {
+        if (totalMinutes === null || totalMinutes === undefined || totalMinutes < 0) return "—";
+        const hrs = Math.floor(totalMinutes / 60);
+        const mins = totalMinutes % 60;
+        return `${hrs}h ${mins.toString().padStart(2, "0")}m`;
     };
 
     const formatDate = (dateString) => {
@@ -91,32 +129,21 @@ const AttendanceTableContent = () => {
         return `${day}/${month}/${year}`;
     };
 
-    // =========================
-    // FETCH ATTENDANCE
-    // =========================
-    useEffect(() => {
-        const fetchAttendance = async () => {
-            try {
-                const response = await fetch(`${import.meta.env.VITE_BASE_URL}/attendance-all/${employeeId}`);
-                if (!response.ok) {
-                    const errData = await response.json().catch(() => ({}));
-                    throw new Error(errData.message || "Failed to fetch attendance data.");
-                }
-                const data = await response.json();
-                data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-                setAllAttendanceRecords(data);
-                const today = new Date().toISOString().split("T")[0];
-                setAttendanceRecords(data.filter(record =>
-                    record.createdAt && new Date(record.createdAt).toISOString().split("T")[0] === today
-                ));
-            } catch (err) {
-                setError(err.message);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchAttendance();
-    }, [role, employeeId]);
+    const buildAttendanceQuery = (pageNum, limitNum, extra = {}) => {
+        const params = new URLSearchParams({
+            paginated: "true",
+            page: String(pageNum),
+            limit: String(limitNum),
+            todayOnly: String(appliedFilters.todayOnly),
+        });
+        if (appliedFilters.startDate) params.set("startDate", appliedFilters.startDate);
+        if (appliedFilters.endDate) params.set("endDate", appliedFilters.endDate);
+        if (debouncedSearch) params.set("search", debouncedSearch);
+        Object.entries(extra).forEach(([k, v]) => {
+            if (v !== undefined && v !== null) params.set(k, String(v));
+        });
+        return params.toString();
+    };
 
     const openDetailsModal = (record) => { setCurrentRecordDetails(record); setShowDetailsModal(true); };
     const closeDetailsModal = () => { setShowDetailsModal(false); setCurrentRecordDetails(null); };
@@ -150,56 +177,46 @@ const AttendanceTableContent = () => {
         }
     };
 
-    const exportToExcel = () => {
-        const exportData = attendanceRecords.map((record, index) => ({
-            "S.No": index + 1,
-            "Employee ID": record.empId,
-            Name: record.employeeName ? record.employeeName.toUpperCase() : "N/A",
-            Status: record.createdAt ? "Present" : "Absent",
-            Date: formatDate(record.createdAt),
-            "Login Time": formatTimeFull(record.logintime || record.createdAt),
-            "Logout Time": record.logouttime ? formatTimeFull(record.logouttime) : "Not Logged Out",
-            "Work Report": record.workReport || "Not Submitted",
-            "Attachment": record.attachment ? "Yes" : "No",
-        }));
-        const worksheet = XLSX.utils.json_to_sheet(exportData);
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Attendance Records");
-        XLSX.writeFile(workbook, `Attendance_Records_${new Date().toISOString().split("T")[0]}.xlsx`);
-    };
+    const exportToExcel = async () => {
+        try {
+            setExporting(true);
+            const query = buildAttendanceQuery(1, 10000, { exportAll: "true" });
+            const response = await fetch(
+                `${import.meta.env.VITE_BASE_URL}/attendance-all/${employeeId}?${query}`
+            );
+            if (!response.ok) throw new Error("Failed to fetch export data");
+            const payload = await response.json();
+            const recordsToExport = Array.isArray(payload) ? payload : payload.data || [];
 
-    const handleDateFilterChange = () => {
-        const filteredData = allAttendanceRecords.filter(record => {
-            if (!record.createdAt) return false;
-            const recordDate = new Date(record.createdAt).toISOString().split("T")[0];
-            const start = startDate ? new Date(startDate).toISOString().split("T")[0] : null;
-            const end = endDate ? new Date(endDate).toISOString().split("T")[0] : null;
-            if (start && recordDate < start) return false;
-            if (end && recordDate > end) return false;
-            return true;
-        });
-        setAttendanceRecords(filteredData);
-        setIsFilterApplied(true);
+            const exportData = recordsToExport.map((record, index) => ({
+                "S.No": index + 1,
+                "Employee ID": record.employeeId || record.empId || "N/A",
+                Name: record.employeeName ? record.employeeName.toUpperCase() : "N/A",
+                Status: record.createdAt ? "Present" : "Absent",
+                Date: formatDate(record.createdAt),
+                "Login Time": formatTimeFull(record.logintime || record.createdAt),
+                "Logout Time": record.logouttime ? formatTimeFull(record.logouttime) : "Not Logged Out",
+                "Working Hours": formatWorkingHours(getWorkingMinutes(record)),
+                "Work Report": record.workReport || "Not Submitted",
+                "Attachment": record.attachment ? "Yes" : "No",
+            }));
+            const worksheet = XLSX.utils.json_to_sheet(exportData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Attendance Records");
+            XLSX.writeFile(workbook, `Attendance_Records_${new Date().toISOString().split("T")[0]}.xlsx`);
+        } catch (err) {
+            alert("Failed to export attendance records.");
+            console.error(err);
+        } finally {
+            setExporting(false);
+        }
     };
-
-    const clearFilter = () => {
-        setStartDate("");
-        setEndDate("");
-        setIsFilterApplied(false);
-        setGlobalFilter("");
-        const today = new Date().toISOString().split("T")[0];
-        setAttendanceRecords(allAttendanceRecords.filter(record =>
-            record.createdAt && new Date(record.createdAt).toISOString().split("T")[0] === today
-        ));
-    };
-
-    const handleSearch = (value) => setGlobalFilter(value.toLowerCase());
 
 
     const getFileNameFromUrl = (url) => !url ? "Attachment" : url.split('/').pop().split('?')[0];
 
     const columns = useMemo(() => [
-        { Header: "S.No", accessor: (row, index) => index + 1 },
+        { Header: "S.No", id: "sno", accessor: (row, index) => index + 1, disableSortBy: true },
         {
             Header: "Employee",
             accessor: row => `${row.employeeId || ""} ${row.employeeName || ""} `.toLowerCase(),
@@ -232,6 +249,19 @@ const AttendanceTableContent = () => {
                         <FaExclamationTriangle />
                         Not Logged Out
                     </span>
+                ),
+        },
+        {
+            Header: "Working Hours",
+            id: "workingHours",
+            accessor: row => getWorkingMinutes(row),
+            Cell: ({ value }) =>
+                value >= 0 ? (
+                    <span className="font-semibold text-blue-600 whitespace-nowrap">
+                        {formatWorkingHours(value)}
+                    </span>
+                ) : (
+                    <span className="text-gray-400">—</span>
                 ),
         },
         {
@@ -273,17 +303,22 @@ const AttendanceTableContent = () => {
         page,
         prepareRow,
         state,
-        setGlobalFilter,
         nextPage,
         previousPage,
         canNextPage,
         canPreviousPage,
         pageOptions,
         setPageSize,
+        gotoPage,
     } = useTable(
         {
             columns,
             data: attendanceRecords,
+            manualPagination: true,
+            pageCount: totalPages,
+            manualGlobalFilter: true,
+            autoResetPage: false,
+            autoResetGlobalFilter: false,
             initialState: { pageSize: 10, pageIndex: 0 },
         },
         useGlobalFilter,
@@ -291,7 +326,87 @@ const AttendanceTableContent = () => {
         usePagination
     );
 
-    const { globalFilter, pageIndex, pageSize } = state;
+    const { pageIndex, pageSize } = state;
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchText.trim());
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [searchText]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const fetchAttendance = async () => {
+            try {
+                setFetching(true);
+                const query = buildAttendanceQuery(pageIndex + 1, pageSize);
+                const response = await fetch(
+                    `${import.meta.env.VITE_BASE_URL}/attendance-all/${employeeId}?${query}`,
+                    { signal: controller.signal }
+                );
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.message || "Failed to fetch attendance data.");
+                }
+                const payload = await response.json();
+                if (Array.isArray(payload)) {
+                    setAttendanceRecords(payload);
+                    setTotalRecords(payload.length);
+                    setTotalPages(Math.max(Math.ceil(payload.length / pageSize), 1));
+                } else {
+                    setAttendanceRecords(payload.data || []);
+                    setTotalRecords(payload.total || 0);
+                    setTotalPages(payload.totalPages || 1);
+                }
+                setError(null);
+            } catch (err) {
+                if (err.name !== "AbortError") {
+                    setError(err.message);
+                }
+            } finally {
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                    setFetching(false);
+                }
+            }
+        };
+        if (employeeId) {
+            fetchAttendance();
+        } else {
+            setLoading(false);
+        }
+        return () => controller.abort();
+    }, [employeeId, pageIndex, pageSize, debouncedSearch, appliedFilters]);
+
+    const handleDateFilterChange = () => {
+        setIsFilterApplied(true);
+        setAppliedFilters({
+            startDate,
+            endDate,
+            todayOnly: false,
+        });
+        gotoPage(0);
+    };
+
+    const clearFilter = () => {
+        setStartDate("");
+        setEndDate("");
+        setSearchText("");
+        setDebouncedSearch("");
+        setIsFilterApplied(false);
+        setAppliedFilters({
+            startDate: "",
+            endDate: "",
+            todayOnly: true,
+        });
+        gotoPage(0);
+    };
+
+    const handleSearch = (value) => {
+        setSearchText(value);
+        gotoPage(0);
+    };
 
     if (loading) {
         return (
@@ -313,7 +428,7 @@ const AttendanceTableContent = () => {
                 <div className="relative">
                     <input
                         type="text"
-                        value={globalFilter || ''}
+                        value={searchText}
                         onChange={(e) => handleSearch(e.target.value)}
                         placeholder="Search records..."
                         className="border border-blue-500 p-2 rounded w-64 pl-8"
@@ -331,15 +446,19 @@ const AttendanceTableContent = () => {
                         <input type="date" id="endDate" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="border border-blue-500 p-2 rounded w-32" />
                     </div>
                     <button onClick={handleDateFilterChange} className="bg-blue-500 hover:bg-blue-600 transition text-white px-6 py-2 rounded h-10 w-auto text-sm mt-6">Apply Filter</button>
-                    {(isFilterApplied || globalFilter) && (
+                    {(isFilterApplied || searchText) && (
                         <button onClick={clearFilter} className="bg-gray-500 hover:bg-gray-600 transition text-white px-6 py-2 rounded h-10 w-auto text-sm mt-6">Clear Filter</button>
                     )}
                 </div>
 
                 <div className="flex space-x-4 flex-wrap">
                     {role === "Superadmin" && (
-                        <button onClick={exportToExcel} className="bg-green-500 text-white px-2 py-1 rounded hover:bg-green-600 flex items-center w-auto sm:px-4 sm:py-2 text-xs sm:text-base flex-shrink-0">
-                            <FaFileDownload className="mr-1" /> Export
+                        <button
+                            onClick={exportToExcel}
+                            disabled={exporting}
+                            className="bg-green-500 text-white px-2 py-1 rounded hover:bg-green-600 flex items-center w-auto sm:px-4 sm:py-2 text-xs sm:text-base flex-shrink-0 disabled:opacity-60"
+                        >
+                            <FaFileDownload className="mr-1" /> {exporting ? "Exporting..." : "Export"}
                         </button>
                     )}
                     <Link to="/attendance-form" className="bg-blue-500 text-white px-2 py-1 rounded hover:bg-blue-600 flex items-center w-auto sm:px-4 sm:py-2 text-xs sm:text-base flex-shrink-0">
@@ -361,31 +480,57 @@ const AttendanceTableContent = () => {
                         ))}
                     </thead>
                     <tbody {...getTableBodyProps()}>
-                        {page.map((row, rowIndex) => {
-                            prepareRow(row);
-                            return (
-                                <tr key={row.id || rowIndex} {...row.getRowProps()} className="border-b hover:bg-gray-50">
-                                    {row.cells.map((cell) => (
-                                        <td key={cell.column.id} {...cell.getCellProps()} className="p-6">{cell.render("Cell")}</td>
-                                    ))}
-                                </tr>
-                            );
-                        })}
+                        {page.length === 0 ? (
+                            <tr>
+                                <td colSpan={columns.length} className="p-8 text-gray-500">
+                                    {fetching ? "Loading records..." : "No attendance records found."}
+                                </td>
+                            </tr>
+                        ) : (
+                            page.map((row, rowIndex) => {
+                                prepareRow(row);
+                                return (
+                                    <tr key={row.id || rowIndex} {...row.getRowProps()} className="border-b hover:bg-gray-50">
+                                        {row.cells.map((cell) => (
+                                            <td key={cell.column.id} {...cell.getCellProps()} className="p-6">
+                                                {cell.column.id === "sno"
+                                                    ? pageIndex * pageSize + rowIndex + 1
+                                                    : cell.render("Cell")}
+                                            </td>
+                                        ))}
+                                    </tr>
+                                );
+                            })
+                        )}
                     </tbody>
                 </table>
 
                 {/* PAGINATION */}
                 <div className="flex justify-between items-center p-4 sticky bottom-0 bg-white shadow">
                     <div className="flex items-center space-x-4">
-                        <span className="text-gray-700">Page {pageIndex + 1} of {pageOptions.length}</span>
-                        <select value={state.pageSize} onChange={e => setPageSize(Number(e.target.value))} className="border border-gray-300 rounded px-3 py-1 text-sm">
+                        <span className="text-gray-700">
+                            Page {pageIndex + 1} of {Math.max(pageOptions.length, 1)} ({totalRecords} records)
+                        </span>
+                        <select
+                            value={state.pageSize}
+                            onChange={e => {
+                                setPageSize(Number(e.target.value));
+                                gotoPage(0);
+                            }}
+                            className="border border-gray-300 rounded px-3 py-1 text-sm"
+                        >
                             {[10, 25, 50, 100].map(ps => <option key={ps} value={ps}>Show {ps}</option>)}
                         </select>
+                        {fetching && (
+                            <span className="text-xs text-blue-600 font-medium animate-pulse">
+                                Loading...
+                            </span>
+                        )}
                     </div>
 
                     <div className="flex space-x-2">
-                        <button onClick={previousPage} disabled={!canPreviousPage} className={`px-4 py-2 rounded-md ${!canPreviousPage ? 'bg-gray-300 cursor-not-allowed' : 'bg-red-500 hover:bg-red-600 text-white'}`}>Previous</button>
-                        <button onClick={nextPage} disabled={!canNextPage} className={`px-4 py-2 rounded-md ${!canNextPage ? 'bg-gray-300 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600 text-white'}`}>Next</button>
+                        <button onClick={previousPage} disabled={!canPreviousPage || fetching} className={`px-4 py-2 rounded-md ${!canPreviousPage || fetching ? 'bg-gray-300 cursor-not-allowed' : 'bg-red-500 hover:bg-red-600 text-white'}`}>Previous</button>
+                        <button onClick={nextPage} disabled={!canNextPage || fetching} className={`px-4 py-2 rounded-md ${!canNextPage || fetching ? 'bg-gray-300 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600 text-white'}`}>Next</button>
                     </div>
                 </div>
             </div>
@@ -509,6 +654,12 @@ const AttendanceTableContent = () => {
                                             Not Logged Out
                                         </span>
                                     )}
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Working Hours:</span>
+                                    <span className="font-semibold text-blue-600">
+                                        {formatWorkingHours(getWorkingMinutes(currentRecordDetails))}
+                                    </span>
                                 </div>
 
                             </div>
