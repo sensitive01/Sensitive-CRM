@@ -60,10 +60,44 @@ const dailyFeedLeadSchema = new mongoose.Schema(
     // CRM tracking
     crmStatus: {
       type: String,
-      enum: ["New", "Contacted", "Converted", "Ignored"],
+      enum: [
+        "New",
+        "Follow Up",
+        "Callback",
+        "Contacted",
+        "Busy / RNR",
+        "Interested",
+        "Quotation Sent",
+        "Schedule Meeting",
+        "Not Interested",
+        "No Requirements",
+        "Invalid Number",
+        "Ignored",
+        "Converted",
+      ],
       default: "New",
       index: true,
     },
+    assignedToId: { type: String, default: "" },
+    assignedToName: { type: String, default: "" },
+    assignedToEmpId: { type: String, default: "" },
+    assignedToRole: { type: String, default: "" },
+    nextFollowUpDate: { type: String, default: "" },
+    lastFollowUpAt: { type: Date, default: null },
+    lastFollowUpNote: { type: String, default: "" },
+    followUpCount: { type: Number, default: 0 },
+    followUps: [
+      {
+        status: { type: String, default: "Follow Up" },
+        note: { type: String, default: "" },
+        nextFollowUpDate: { type: String, default: "" },
+        updatedById: { type: String, default: "" },
+        updatedByName: { type: String, default: "" },
+        updatedByEmpId: { type: String, default: "" },
+        updatedByRole: { type: String, default: "" },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
     convertedLeadId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Lead",
@@ -89,6 +123,7 @@ const dailyFeedLeadSchema = new mongoose.Schema(
 dailyFeedLeadSchema.index({ createdAt: -1 });
 dailyFeedLeadSchema.index({ source: 1, createdAt: -1 });
 dailyFeedLeadSchema.index({ crmStatus: 1, createdAt: -1 });
+dailyFeedLeadSchema.index({ crmStatus: 1, nextFollowUpDate: 1 });
 dailyFeedLeadSchema.index({ fetchedDate: 1, createdAt: -1 });
 
 module.exports = mongoose.model("DailyFeedLead", dailyFeedLeadSchema);

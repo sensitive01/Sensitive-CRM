@@ -17,9 +17,29 @@ import {
   ChevronDown,
   Check,
   ExternalLink,
+  MessageSquarePlus,
+  CalendarClock,
+  History,
 } from "lucide-react";
 
 const BASE_URL = import.meta.env.VITE_BASE_URL;
+
+const FOLLOW_UP_STATUSES = [
+  "Follow Up",
+  "Callback",
+  "Contacted",
+  "Busy / RNR",
+  "Interested",
+  "Quotation Sent",
+  "Schedule Meeting",
+];
+
+const CLOSED_STATUSES = [
+  "Not Interested",
+  "No Requirements",
+  "Invalid Number",
+  "Ignored",
+];
 
 const SOURCE_BADGES = {
   DOMAIN: "bg-blue-100 text-blue-800 border border-blue-200",
@@ -59,9 +79,14 @@ const MCA_STATES = [
 
 const DailyLeads = ({ initialLeadView = "daily" }) => {
   const [leadView, setLeadView] = useState(
-    initialLeadView === "converted" ? "converted" : "daily"
+    ["daily", "followup", "converted", "closed"].includes(initialLeadView)
+      ? initialLeadView
+      : "daily"
   );
+  const isDailyTab = leadView === "daily";
+  const isFollowUpTab = leadView === "followup";
   const isConvertedTab = leadView === "converted";
+  const isClosedTab = leadView === "closed";
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState({
     total: 0,
@@ -70,6 +95,10 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
     gstCount: 0,
     withPhoneCount: 0,
     activeCount: 0,
+    followUpCount: 0,
+    dueTodayCount: 0,
+    overdueCount: 0,
+    closedCount: 0,
     convertedCount: 0,
     todayCount: 0,
   });
@@ -97,6 +126,7 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
   const [endDate, setEndDate] = useState("");
   const [dateField, setDateField] = useState("fetchedDate");
   const [crmStatusFilter, setCrmStatusFilter] = useState("ALL");
+  const [followUpDue, setFollowUpDue] = useState("ALL");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
@@ -113,6 +143,12 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
   const [selectedIds, setSelectedIds] = useState([]);
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
   const [selectedLead, setSelectedLead] = useState(null);
+  const [logsModalLead, setLogsModalLead] = useState(null);
+  const [followUpModalLead, setFollowUpModalLead] = useState(null);
+  const [followUpStatusInput, setFollowUpStatusInput] = useState("Follow Up");
+  const [followUpDateInput, setFollowUpDateInput] = useState("");
+  const [followUpNoteInput, setFollowUpNoteInput] = useState("");
+  const [savingFollowUp, setSavingFollowUp] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -151,9 +187,9 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           startDate: todayOnly ? "" : startDate,
           endDate: todayOnly ? "" : endDate,
           dateField,
+          leadView,
+          followUpDue: isFollowUpTab ? followUpDue : "ALL",
           crmStatus: isConvertedTab ? "Converted" : crmStatusFilter,
-          convertedOnly: isConvertedTab ? "true" : "false",
-          excludeConverted: !isConvertedTab ? "true" : "false",
           page,
           limit: pageSize,
         },
@@ -181,18 +217,21 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
         setFetching(false);
       }
     }
-  }, [activeTab, debouncedSearch, hasPhoneOnly, todayOnly, startDate, endDate, dateField, crmStatusFilter, isConvertedTab, page, pageSize, mcaStateLoaded]);
+  }, [activeTab, debouncedSearch, hasPhoneOnly, todayOnly, startDate, endDate, dateField, crmStatusFilter, leadView, followUpDue, isFollowUpTab, isConvertedTab, page, pageSize, mcaStateLoaded]);
 
   const switchLeadView = (nextView) => {
     if (nextView === leadView) return;
+    setItems([]);
+    setLogsModalLead(null);
     setLeadView(nextView);
     setActiveTab("ALL");
     setCrmStatusFilter("ALL");
+    setFollowUpDue("ALL");
     setHasPhoneOnly(false);
     setTodayOnly(false);
     setStartDate("");
     setEndDate("");
-    setDateField("fetchedDate");
+    setDateField(nextView === "followup" ? "nextFollowUpDate" : "fetchedDate");
     setSearch("");
     setDebouncedSearch("");
     setSelectedIds([]);
@@ -362,21 +401,83 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
     }
   };
 
-  const handleStatusChange = async (id, crmStatus) => {
+  const openFollowUpModal = (lead, initialStatus) => {
+    setFollowUpModalLead(lead);
+    const defaultStatus =
+      initialStatus ||
+      (FOLLOW_UP_STATUSES.includes(lead.crmStatus) ? lead.crmStatus : "Follow Up");
+    setFollowUpStatusInput(defaultStatus);
+    setFollowUpDateInput(lead.nextFollowUpDate || "");
+    setFollowUpNoteInput("");
+  };
+
+  const submitFollowUp = async (e) => {
+    e.preventDefault();
+    if (!followUpModalLead) return;
     try {
-      const res = await axios.patch(`${BASE_URL}/api/daily-feeds/${id}/status`, {
-        crmStatus,
-        ...(crmStatus === "Converted" ? getActorPayload() : {}),
+      setSavingFollowUp(true);
+      const res = await axios.post(
+        `${BASE_URL}/api/daily-feeds/${followUpModalLead._id}/follow-up`,
+        {
+          status: followUpStatusInput,
+          nextFollowUpDate: followUpDateInput,
+          note: followUpNoteInput,
+          ...getActorPayload(),
+        }
+      );
+      const updated = res.data?.data;
+      setSelectedLead((prev) =>
+        prev && prev._id === followUpModalLead._id ? updated : prev
+      );
+      setLogsModalLead((prev) =>
+        prev && prev._id === followUpModalLead._id ? updated : prev
+      );
+      setFollowUpModalLead(null);
+      setFollowUpNoteInput("");
+      setBannerMessage({
+        type: "success",
+        text: CLOSED_STATUSES.includes(followUpStatusInput)
+          ? `Lead moved to Not Interested (${followUpStatusInput}).`
+          : `Follow-up saved (${followUpStatusInput}) and tracked under Follow Ups.`,
+      });
+      fetchFeeds();
+    } catch (err) {
+      setBannerMessage({
+        type: "error",
+        text: err.response?.data?.message || "Failed to save follow-up.",
+      });
+    } finally {
+      setSavingFollowUp(false);
+    }
+  };
+
+  const handleStatusChange = async (lead, nextStatus) => {
+    if (nextStatus === "Converted") {
+      await handleConvertToEnquiry(lead._id);
+      return;
+    }
+    if (FOLLOW_UP_STATUSES.includes(nextStatus)) {
+      openFollowUpModal(lead, nextStatus);
+      return;
+    }
+    try {
+      const res = await axios.patch(`${BASE_URL}/api/daily-feeds/${lead._id}/status`, {
+        crmStatus: nextStatus,
+        ...getActorPayload(),
       });
       const updated = res.data?.data;
       setItems((prev) =>
-        prev.map((row) => (row._id === id ? updated || { ...row, crmStatus } : row))
+        prev.map((row) =>
+          row._id === lead._id ? updated || { ...row, crmStatus: nextStatus } : row
+        )
       );
-      if ((!isConvertedTab && crmStatus === "Converted") || (isConvertedTab && crmStatus !== "Converted")) {
-        fetchFeeds();
-      }
+      setSelectedLead((prev) =>
+        prev && prev._id === lead._id ? updated || { ...prev, crmStatus: nextStatus } : prev
+      );
+      fetchFeeds();
     } catch (err) {
       console.error("Failed to update status:", err);
+      setBannerMessage({ type: "error", text: "Failed to update lead status." });
     }
   };
 
@@ -457,8 +558,8 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           endDate: todayOnly ? "" : endDate,
           dateField,
           crmStatus: isConvertedTab ? "Converted" : crmStatusFilter,
-          convertedOnly: isConvertedTab ? "true" : "false",
-          excludeConverted: !isConvertedTab ? "true" : "false",
+          leadView,
+          followUpDue: isFollowUpTab ? followUpDue : "ALL",
           exportAll: true,
         },
       });
@@ -478,6 +579,9 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
         "Registration Date": row.registrationDate,
         "Expiry Date": row.expiryDate,
         "CRM Status": row.crmStatus,
+        "Handled By": row.assignedToName || "",
+        "Next Follow-Up Date": row.nextFollowUpDate || "",
+        "Last Follow-Up Note": row.lastFollowUpNote || "",
         "Converted By": row.convertedByName || "",
         "Converted Role": row.convertedByRole || "",
         "Converted Emp ID": row.convertedByEmpId || "",
@@ -488,16 +592,29 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
         Provider: row.feedProvider,
       }));
 
+      const exportTitleMap = {
+        daily: "Daily Leads",
+        followup: "Follow Ups",
+        converted: "Converted Leads",
+        closed: "Not Interested Leads",
+      };
+      const exportPrefixMap = {
+        daily: "Daily_Leads",
+        followup: "Follow_Ups",
+        converted: "Converted_Leads",
+        closed: "Not_Interested_Leads",
+      };
+
       const ws = XLSX.utils.json_to_sheet(exportRows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(
         wb,
         ws,
-        isConvertedTab ? "Converted Leads" : "Daily Leads"
+        exportTitleMap[leadView] || "Daily Leads"
       );
       XLSX.writeFile(
         wb,
-        `${isConvertedTab ? "Converted_Leads" : "Daily_Leads"}_${activeTab}_${new Date()
+        `${exportPrefixMap[leadView] || "Daily_Leads"}_${activeTab}_${new Date()
           .toISOString()
           .slice(0, 10)}.xlsx`
       );
@@ -513,44 +630,79 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-12 pt-24">
-      {/* Page Title & View Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+    <div className="w-full px-4 sm:px-6 pb-12 pt-24">
+      {/* Page Title & 4 Pipeline Tabs */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
         <div>
           <h1 className="text-3xl font-bold text-slate-800">
-            {isConvertedTab
+            {isFollowUpTab
+              ? "Follow Ups (Domain · MCA · GST)"
+              : isConvertedTab
               ? "Converted Leads (Domain · MCA · GST)"
+              : isClosedTab
+              ? "Not Interested Leads (Domain · MCA · GST)"
               : "Leads (Domain · MCA · GST)"}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            {isConvertedTab
+            {isFollowUpTab
+              ? "Track ongoing calls, follow-up notes, next follow-up dates, and conversions"
+              : isConvertedTab
               ? "Leads converted into CRM Enquiries"
+              : isClosedTab
+              ? "Leads marked Not Interested, No Requirements, Invalid Number, or Ignored"
               : "Automated daily feed sync (06:00 AM daily) with RDAP & Phone enrichment"}
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1 self-start sm:self-auto shrink-0">
+        <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-100 p-1 self-start lg:self-auto shrink-0 gap-1">
           <button
             type="button"
             onClick={() => switchLeadView("daily")}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition ${
-              !isConvertedTab
+            className={`px-3.5 py-2 rounded-md text-sm font-medium transition ${
+              isDailyTab
                 ? "bg-white text-blue-700 shadow-sm"
                 : "text-slate-600 hover:text-slate-800"
             }`}
           >
-            Daily Leads ({summary.activeCount ?? (!isConvertedTab ? summary.total || 0 : 0)})
+            Daily Leads ({summary.activeCount ?? (isDailyTab ? summary.total || 0 : 0)})
+          </button>
+          <button
+            type="button"
+            onClick={() => switchLeadView("followup")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-sm font-medium transition ${
+              isFollowUpTab
+                ? "bg-white text-amber-700 shadow-sm"
+                : "text-slate-600 hover:text-slate-800"
+            }`}
+          >
+            <span>Follow Ups ({summary.followUpCount || 0})</span>
+            {(summary.dueTodayCount > 0 || summary.overdueCount > 0) && (
+              <span className="px-1.5 py-0.5 text-[11px] rounded-full bg-amber-100 text-amber-800 font-semibold">
+                {(summary.dueTodayCount || 0) + (summary.overdueCount || 0)} due
+              </span>
+            )}
           </button>
           <button
             type="button"
             onClick={() => switchLeadView("converted")}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition ${
+            className={`px-3.5 py-2 rounded-md text-sm font-medium transition ${
               isConvertedTab
                 ? "bg-white text-emerald-700 shadow-sm"
                 : "text-slate-600 hover:text-slate-800"
             }`}
           >
             Converted Leads ({summary.convertedCount || 0})
+          </button>
+          <button
+            type="button"
+            onClick={() => switchLeadView("closed")}
+            className={`px-3.5 py-2 rounded-md text-sm font-medium transition ${
+              isClosedTab
+                ? "bg-white text-rose-700 shadow-sm"
+                : "text-slate-600 hover:text-slate-800"
+            }`}
+          >
+            Not Interested ({summary.closedCount || 0})
           </button>
         </div>
       </div>
@@ -660,9 +812,9 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
             </p>
             <p className="text-2xl font-bold text-slate-800 mt-1">
               {summary.withPhoneCount || 0}
-              {!isConvertedTab && (
+              {isDailyTab && (
                 <span className="text-xs font-normal text-slate-500 ml-2">
-                  ({summary.convertedCount || 0} converted)
+                  ({summary.followUpCount || 0} follow-up · {summary.convertedCount || 0} converted)
                 </span>
               )}
             </p>
@@ -675,10 +827,48 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
 
       {/* Action Buttons Toolbar (Single Line) */}
       <div className="bg-white border rounded-lg p-3 mb-6 shadow-sm flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 whitespace-nowrap">
-        {isConvertedTab ? (
-          <div className="text-sm font-medium text-slate-600 px-1">
-            Total Converted Leads:{" "}
-            <span className="font-bold text-slate-800">{summary.total || 0}</span>
+        {!isDailyTab ? (
+          <div className="flex flex-wrap items-center gap-3 text-sm font-medium text-slate-600 px-1">
+            <span>
+              {isFollowUpTab
+                ? "Total In Follow-Up:"
+                : isConvertedTab
+                ? "Total Converted Leads:"
+                : "Total Not Interested Leads:"}{" "}
+              <strong className="text-slate-800">{summary.total || 0}</strong>
+            </span>
+            {isFollowUpTab && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFollowUpDue((d) => (d === "today" ? "ALL" : "today"));
+                    setPage(1);
+                  }}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition ${
+                    followUpDue === "today"
+                      ? "bg-amber-500 text-white border-amber-500"
+                      : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                  }`}
+                >
+                  Due Today ({summary.dueTodayCount || 0})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFollowUpDue((d) => (d === "overdue" ? "ALL" : "overdue"));
+                    setPage(1);
+                  }}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition ${
+                    followUpDue === "overdue"
+                      ? "bg-red-600 text-white border-red-600"
+                      : "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
+                  }`}
+                >
+                  Overdue ({summary.overdueCount || 0})
+                </button>
+              </>
+            )}
           </div>
         ) : (
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-2">
@@ -807,7 +997,7 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
         )}
 
         <div className="flex items-center gap-2 shrink-0">
-          {!isConvertedTab && (
+          {isDailyTab && (
             <button
               onClick={() => setShowImport(true)}
               className="flex items-center gap-1.5 bg-slate-700 hover:bg-slate-800 text-white px-3.5 py-2 rounded-md text-sm font-medium"
@@ -867,6 +1057,9 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           >
             <option value="fetchedDate">Sync Date</option>
             <option value="registrationDate">Reg Date</option>
+            {isFollowUpTab && (
+              <option value="nextFollowUpDate">Next Follow-Up</option>
+            )}
             {isConvertedTab && <option value="convertedAt">Converted Date</option>}
           </select>
           <span className="text-xs text-slate-500">From</span>
@@ -912,7 +1105,7 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
             <option value="GST">GST ({summary.gstCount || 0})</option>
           </select>
 
-          {!isConvertedTab && (
+          {(isFollowUpTab || isClosedTab) && (
             <select
               value={crmStatusFilter}
               onChange={(e) => {
@@ -921,10 +1114,14 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
               }}
               className="border border-slate-300 rounded-md px-2.5 py-1.5 text-sm bg-white"
             >
-              <option value="ALL">All Status</option>
-              <option value="New">New</option>
-              <option value="Contacted">Contacted</option>
-              <option value="Ignored">Ignored</option>
+              <option value="ALL">
+                {isFollowUpTab ? "All Follow-Up Status" : "All Closed Reasons"}
+              </option>
+              {(isFollowUpTab ? FOLLOW_UP_STATUSES : CLOSED_STATUSES).map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
             </select>
           )}
 
@@ -963,6 +1160,7 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
             todayOnly ||
             startDate !== "" ||
             endDate !== "" ||
+            followUpDue !== "ALL" ||
             crmStatusFilter !== "ALL") && (
             <button
               type="button"
@@ -974,7 +1172,8 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
                 setTodayOnly(false);
                 setStartDate("");
                 setEndDate("");
-                setDateField("fetchedDate");
+                setDateField(isFollowUpTab ? "nextFollowUpDate" : "fetchedDate");
+                setFollowUpDue("ALL");
                 setCrmStatusFilter("ALL");
                 setPage(1);
               }}
@@ -995,13 +1194,21 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
         ) : items.length === 0 ? (
           <div className="text-center py-14 px-4">
             <p className="text-slate-600 font-medium">
-              {isConvertedTab
+              {isFollowUpTab
+                ? "No follow-up leads found."
+                : isConvertedTab
                 ? "No converted leads found yet."
+                : isClosedTab
+                ? "No not-interested / ignored leads found."
                 : "No daily feed records found yet."}
             </p>
             <p className="text-sm text-slate-400 mt-1">
-              {isConvertedTab
-                ? "Click \"To Enquiry\" on any lead in Daily Leads to move it here."
+              {isFollowUpTab
+                ? "Click Follow Up on any lead in Daily Leads to start tracking here."
+                : isConvertedTab
+                ? "Click \"To Enquiry\" on any lead in Follow Ups to move it here."
+                : isClosedTab
+                ? "Leads marked Not Interested, No Requirements, Invalid Number, or Ignored appear here."
                 : <>Click <strong>Sync Now</strong> above to pull today&apos;s fresh .in domains automatically, or use <strong>Import CSV</strong> for MCA/GST files.</>}
             </p>
           </div>
@@ -1027,10 +1234,16 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
                 <th className="p-3 text-left min-w-[220px]">Registrar / State</th>
                 <th className="p-3 text-left">Reg Date</th>
                 <th className="p-3 text-left whitespace-nowrap">Sync Date</th>
+                {isFollowUpTab && (
+                  <>
+                    <th className="p-3 text-left whitespace-nowrap">Handled By</th>
+                    <th className="p-3 text-left min-w-[230px]">Follow-Up &amp; Next Date</th>
+                  </>
+                )}
                 {isConvertedTab && (
                   <th className="p-3 text-left whitespace-nowrap">Converted By</th>
                 )}
-                <th className="p-3 text-left">Status</th>
+                {!isDailyTab && <th className="p-3 text-left">Status</th>}
                 <th className="p-3 text-center">Actions</th>
               </tr>
             </thead>
@@ -1136,6 +1349,78 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
                       )}
                     </div>
                   </td>
+                  {isFollowUpTab && (
+                    <>
+                      <td className="p-3 whitespace-nowrap">
+                        {row.assignedToName || row.assignedToRole ? (
+                          <div>
+                            <span className="font-medium text-slate-800 block">
+                              {row.assignedToName || "Team Member"}
+                            </span>
+                            <span className="inline-flex items-center gap-1 mt-0.5 text-[11px] text-slate-600">
+                              {row.assignedToRole && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded font-medium ${
+                                    row.assignedToRole.toLowerCase().includes("superadmin") ||
+                                    row.assignedToRole.toLowerCase().includes("admin")
+                                      ? "bg-purple-100 text-purple-700"
+                                      : "bg-blue-100 text-blue-700"
+                                  }`}
+                                >
+                                  {row.assignedToRole}
+                                </span>
+                              )}
+                              {row.assignedToEmpId && (
+                                <span className="text-slate-500">{row.assignedToEmpId}</span>
+                              )}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td
+                        onClick={() => setLogsModalLead(row)}
+                        title="Click to view follow-up logs"
+                        className="p-3 min-w-[230px] cursor-pointer transition hover:bg-amber-50/70"
+                      >
+                        <div className="space-y-1">
+                          {row.nextFollowUpDate ? (
+                            (() => {
+                              const todayStr = new Date().toISOString().slice(0, 10);
+                              const isOverdue = row.nextFollowUpDate < todayStr;
+                              const isToday = row.nextFollowUpDate === todayStr;
+                              return (
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold ${
+                                    isOverdue
+                                      ? "bg-red-100 text-red-700"
+                                      : isToday
+                                      ? "bg-amber-100 text-amber-800"
+                                      : "bg-slate-100 text-slate-700"
+                                  }`}
+                                >
+                                  <CalendarClock className="h-3 w-3" />
+                                  Next: {row.nextFollowUpDate}
+                                  {isOverdue ? " (Overdue)" : isToday ? " (Today)" : ""}
+                                </span>
+                              );
+                            })()
+                          ) : (
+                            <span className="text-[11px] text-slate-400">No next date set</span>
+                          )}
+                          {row.lastFollowUpNote && (
+                            <p
+                              className="text-xs text-slate-600 line-clamp-2"
+                              title={row.lastFollowUpNote}
+                            >
+                              {row.lastFollowUpNote}
+                            </p>
+                          )}
+                        </div>
+                      </td>
+                    </>
+                  )}
                   {isConvertedTab && (
                     <td className="p-3 whitespace-nowrap">
                       {row.convertedByName || row.convertedByRole ? (
@@ -1175,33 +1460,93 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
                       )}
                     </td>
                   )}
+                  {!isDailyTab && (
                   <td className="p-3">
                     <select
                       value={row.crmStatus || "New"}
-                      onChange={(e) => handleStatusChange(row._id, e.target.value)}
-                      className="border border-slate-300 rounded px-2 py-1 text-xs bg-white"
+                      onChange={(e) => handleStatusChange(row, e.target.value)}
+                      className="border border-slate-300 rounded px-2 py-1 text-xs bg-white max-w-[165px]"
                     >
-                      <option value="New">New</option>
-                      <option value="Contacted">Contacted</option>
-                      <option value="Converted">Converted</option>
-                      <option value="Ignored">Ignored</option>
+                      {isFollowUpTab && (
+                        <>
+                          <optgroup label="Follow-Up Status">
+                            {FOLLOW_UP_STATUSES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Move to Not Interested">
+                            {CLOSED_STATUSES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Convert / Reopen">
+                            <option value="Converted">Converted</option>
+                            <option value="New">Back to Daily Leads (New)</option>
+                          </optgroup>
+                        </>
+                      )}
+                      {isConvertedTab && (
+                        <>
+                          <option value="Converted">Converted</option>
+                          <optgroup label="Move Back">
+                            <option value="Follow Up">Follow Up</option>
+                            <option value="New">Daily Leads (New)</option>
+                            <option value="Not Interested">Not Interested</option>
+                          </optgroup>
+                        </>
+                      )}
+                      {isClosedTab && (
+                        <>
+                          <optgroup label="Closed Reason">
+                            {CLOSED_STATUSES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Reopen">
+                            <option value="Follow Up">Follow Up</option>
+                            <option value="Callback">Callback</option>
+                            <option value="Interested">Interested</option>
+                            <option value="New">Back to Daily Leads (New)</option>
+                          </optgroup>
+                        </>
+                      )}
                     </select>
                   </td>
+                  )}
                   <td className="p-3">
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        onClick={() => handleConvertToEnquiry(row._id)}
-                        disabled={row.crmStatus === "Converted" || busyRowId === row._id}
-                        title="Add to CRM Enquiries"
-                        className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium ${
-                          row.crmStatus === "Converted"
-                            ? "bg-emerald-100 text-emerald-700 cursor-default"
-                            : "bg-blue-600 hover:bg-blue-700 text-white"
-                        }`}
-                      >
-                        <UserPlus className="h-3.5 w-3.5" />
-                        {row.crmStatus === "Converted" ? "Added" : "To Enquiry"}
-                      </button>
+                    <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                      {!isConvertedTab && (
+                        <button
+                          type="button"
+                          onClick={() => openFollowUpModal(row)}
+                          title="Log Follow-Up & Next Date"
+                          className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
+                        >
+                          <MessageSquarePlus className="h-3.5 w-3.5" />
+                          Follow Up
+                        </button>
+                      )}
+                      {!isDailyTab && (
+                        <button
+                          onClick={() => handleConvertToEnquiry(row._id)}
+                          disabled={row.crmStatus === "Converted" || busyRowId === row._id}
+                          title="Add to CRM Enquiries"
+                          className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium ${
+                            row.crmStatus === "Converted"
+                              ? "bg-emerald-100 text-emerald-700 cursor-default"
+                              : "bg-blue-600 hover:bg-blue-700 text-white"
+                          }`}
+                        >
+                          <UserPlus className="h-3.5 w-3.5" />
+                          {row.crmStatus === "Converted" ? "Added" : "To Enquiry"}
+                        </button>
+                      )}
                       <button
                         onClick={() => setDeleteTarget(row)}
                         className="text-red-500 hover:bg-red-50 p-1.5 rounded"
@@ -1755,6 +2100,44 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
                 </div>
               )}
 
+              {selectedLead.followUps && selectedLead.followUps.length > 0 && (
+                <div className="sm:col-span-2 bg-amber-50/50 rounded-md p-3 border border-amber-200">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs text-amber-800 uppercase font-semibold">
+                      Follow-Up History ({selectedLead.followUps.length})
+                    </p>
+                    {selectedLead.nextFollowUpDate && (
+                      <span className="text-xs font-medium text-amber-800">
+                        Next Follow-Up: {selectedLead.nextFollowUpDate}
+                      </span>
+                    )}
+                  </div>
+                  <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                    {[...selectedLead.followUps].reverse().map((fu, i) => (
+                      <div
+                        key={fu._id || i}
+                        className="bg-white rounded p-2 border border-amber-100 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-800">
+                            {fu.status}
+                            {fu.nextFollowUpDate ? ` · Next: ${fu.nextFollowUpDate}` : ""}
+                          </span>
+                          <span className="text-slate-500">
+                            {fu.updatedByName || "Team"}{" "}
+                            {fu.updatedByRole ? `(${fu.updatedByRole})` : ""} ·{" "}
+                            {fu.createdAt ? new Date(fu.createdAt).toLocaleString() : ""}
+                          </span>
+                        </div>
+                        {fu.note && (
+                          <p className="text-slate-700 mt-1 whitespace-pre-wrap">{fu.note}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {selectedLead.address && (
                 <div className="sm:col-span-2 bg-slate-50 rounded-md p-3 border">
                   <p className="text-xs text-slate-500 uppercase font-medium">
@@ -1939,26 +2322,321 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
                     : "Enrich Website / Maps"}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => handleConvertToEnquiry(selectedLead._id)}
-                disabled={
-                  selectedLead.crmStatus === "Converted" || busyRowId === selectedLead._id
-                }
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium ${
-                  selectedLead.crmStatus === "Converted"
-                    ? "bg-emerald-100 text-emerald-700 cursor-default"
-                    : "bg-blue-600 hover:bg-blue-700 text-white"
-                }`}
-              >
-                <UserPlus className="h-4 w-4" />
-                {selectedLead.crmStatus === "Converted"
-                  ? "Added to Enquiries"
-                  : "Add to Enquiry"}
-              </button>
+              {selectedLead.crmStatus !== "Converted" && (
+                <button
+                  type="button"
+                  onClick={() => openFollowUpModal(selectedLead)}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 rounded-md text-sm font-medium"
+                >
+                  <MessageSquarePlus className="h-4 w-4" />
+                  Follow Up
+                </button>
+              )}
+              {!isDailyTab && selectedLead.crmStatus !== "New" && (
+                <button
+                  type="button"
+                  onClick={() => handleConvertToEnquiry(selectedLead._id)}
+                  disabled={
+                    selectedLead.crmStatus === "Converted" || busyRowId === selectedLead._id
+                  }
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium ${
+                    selectedLead.crmStatus === "Converted"
+                      ? "bg-emerald-100 text-emerald-700 cursor-default"
+                      : "bg-blue-600 hover:bg-blue-700 text-white"
+                  }`}
+                >
+                  <UserPlus className="h-4 w-4" />
+                  {selectedLead.crmStatus === "Converted"
+                    ? "Added to Enquiries"
+                    : "Add to Enquiry"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectedLead(null)}
+                className="px-4 py-2 border border-slate-300 rounded-md text-sm text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Follow-Up Modal */}
+      {followUpModalLead && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setFollowUpModalLead(null)}
+        >
+          <div
+            className="bg-white rounded-lg shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b pb-3 mb-4">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
+                  Follow-Up Tracker
+                </span>
+                <h3 className="text-lg font-bold text-slate-800 mt-1.5 break-words">
+                  {followUpModalLead.companyName ||
+                    followUpModalLead.tradeName ||
+                    followUpModalLead.domain ||
+                    followUpModalLead.cin ||
+                    followUpModalLead.gstin}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {[
+                    followUpModalLead.domain ||
+                      followUpModalLead.cin ||
+                      followUpModalLead.gstin,
+                    followUpModalLead.phone || "No phone yet",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFollowUpModalLead(null)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {followUpModalLead.followUps && followUpModalLead.followUps.length > 0 && (
+              <div className="mb-4">
+                <p className="text-xs font-semibold uppercase text-slate-500 mb-2">
+                  Previous Follow-Ups ({followUpModalLead.followUps.length})
+                </p>
+                <div className="space-y-2 max-h-44 overflow-y-auto bg-slate-50 border rounded-md p-2.5">
+                  {[...followUpModalLead.followUps].reverse().map((fu, idx) => (
+                    <div key={fu._id || idx} className="bg-white p-2.5 rounded border text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span className="font-semibold text-blue-700">{fu.status}</span>
+                        <span className="text-slate-400">
+                          {fu.updatedByName || "Team"}{" "}
+                          {fu.updatedByRole ? `(${fu.updatedByRole})` : ""} ·{" "}
+                          {fu.createdAt ? new Date(fu.createdAt).toLocaleString() : ""}
+                        </span>
+                      </div>
+                      {fu.nextFollowUpDate && (
+                        <p className="text-amber-700 font-medium mt-0.5">
+                          Next Follow-Up: {fu.nextFollowUpDate}
+                        </p>
+                      )}
+                      {fu.note && (
+                        <p className="text-slate-700 mt-1 whitespace-pre-wrap">{fu.note}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={submitFollowUp} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Follow-Up Status
+                </label>
+                <select
+                  value={followUpStatusInput}
+                  onChange={(e) => setFollowUpStatusInput(e.target.value)}
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-white"
+                >
+                  <optgroup label="Active Follow-Up">
+                    {FOLLOW_UP_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Close / Not Interested">
+                    {CLOSED_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+
+              {FOLLOW_UP_STATUSES.includes(followUpStatusInput) && (
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Next Follow-Up Date
+                  </label>
+                  <input
+                    type="date"
+                    value={followUpDateInput}
+                    onChange={(e) => setFollowUpDateInput(e.target.value)}
+                    className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-white"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Follow-Up Notes / Call Summary
+                </label>
+                <textarea
+                  rows={4}
+                  value={followUpNoteInput}
+                  onChange={(e) => setFollowUpNoteInput(e.target.value)}
+                  placeholder="Enter client response, discussion summary, callback timing, or reason..."
+                  className="w-full border border-slate-300 rounded-md p-2.5 text-sm"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setFollowUpModalLead(null)}
+                  className="px-4 py-2 border border-slate-300 rounded-md text-sm text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingFollowUp}
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-md text-sm font-medium disabled:opacity-60"
+                >
+                  {savingFollowUp ? "Saving..." : "Save Follow-Up"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Follow-Up Logs Popup Modal */}
+      {logsModalLead && (
+        <div
+          className="fixed inset-0 z-[55] bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setLogsModalLead(null)}
+        >
+          <div
+            className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b pb-3 mb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
+                    <History className="h-3 w-3" /> Follow-Up Logs
+                  </span>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">
+                    {logsModalLead.followUps?.length || 0} log
+                    {(logsModalLead.followUps?.length || 0) === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-slate-800 mt-1.5 break-words">
+                  {logsModalLead.companyName ||
+                    logsModalLead.tradeName ||
+                    logsModalLead.domain ||
+                    logsModalLead.cin ||
+                    logsModalLead.gstin}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {[
+                    logsModalLead.domain || logsModalLead.cin || logsModalLead.gstin,
+                    logsModalLead.phone || "No phone",
+                    `Current Status: ${logsModalLead.crmStatus || "New"}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLogsModalLead(null)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {!logsModalLead.followUps || logsModalLead.followUps.length === 0 ? (
+              <div className="text-center py-8 text-sm text-slate-500 bg-slate-50 rounded-md border">
+                No follow-up logs recorded for this lead yet.
+              </div>
+            ) : (
+              <div className="overflow-x-auto border rounded-lg">
+                <table className="w-full text-xs">
+                  <thead className="bg-[#2563eb] text-white">
+                    <tr>
+                      <th className="p-3 text-left w-12">S.No</th>
+                      <th className="p-3 text-left">Status</th>
+                      <th className="p-3 text-left min-w-[220px]">Follow-Up Note</th>
+                      <th className="p-3 text-left whitespace-nowrap">Next Follow-Up</th>
+                      <th className="p-3 text-left whitespace-nowrap">Logged By</th>
+                      <th className="p-3 text-left whitespace-nowrap">Date &amp; Time</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...logsModalLead.followUps].reverse().map((fu, idx, arr) => (
+                      <tr key={fu._id || idx} className="border-b last:border-b-0 hover:bg-slate-50">
+                        <td className="p-3 text-slate-500 font-medium">
+                          {arr.length - idx}
+                        </td>
+                        <td className="p-3 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded font-semibold bg-amber-100 text-amber-800">
+                            {fu.status || "Follow Up"}
+                          </span>
+                        </td>
+                        <td className="p-3 text-slate-700 whitespace-pre-wrap break-words">
+                          {fu.note || "—"}
+                        </td>
+                        <td className="p-3 whitespace-nowrap text-slate-700">
+                          {fu.nextFollowUpDate || "—"}
+                        </td>
+                        <td className="p-3 whitespace-nowrap text-slate-700">
+                          <span className="font-medium text-slate-800">
+                            {fu.updatedByName || "Team Member"}
+                          </span>
+                          {fu.updatedByRole && (
+                            <span
+                              className={`ml-1.5 px-1.5 py-0.5 rounded text-[11px] font-medium ${
+                                fu.updatedByRole.toLowerCase().includes("superadmin") ||
+                                fu.updatedByRole.toLowerCase().includes("admin")
+                                  ? "bg-purple-100 text-purple-700"
+                                  : "bg-blue-100 text-blue-700"
+                              }`}
+                            >
+                              {fu.updatedByRole}
+                            </span>
+                          )}
+                          {fu.updatedByEmpId && (
+                            <span className="ml-1 text-slate-500">{fu.updatedByEmpId}</span>
+                          )}
+                        </td>
+                        <td className="p-3 whitespace-nowrap text-slate-500">
+                          {fu.createdAt
+                            ? new Date(fu.createdAt).toLocaleString()
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 mt-5 pt-3 border-t">
+              {logsModalLead.crmStatus !== "Converted" && (
+                <button
+                  type="button"
+                  onClick={() => openFollowUpModal(logsModalLead)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-md text-sm font-medium"
+                >
+                  <MessageSquarePlus className="h-4 w-4" />
+                  Add Follow-Up
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setLogsModalLead(null)}
                 className="px-4 py-2 border border-slate-300 rounded-md text-sm text-slate-700 hover:bg-slate-50"
               >
                 Close
