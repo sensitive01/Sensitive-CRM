@@ -16,6 +16,7 @@ import {
   FileText,
   Settings,
   LogOut,
+  Download,
 } from "lucide-react";
 import { FaPowerOff } from "react-icons/fa";
 import logo from "../../assets/logo_white_ST.png";
@@ -34,6 +35,29 @@ const Topbar = () => {
   const [userProfile, setUserProfile] = useState(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const handleAppInstalled = () => setInstallPrompt(null);
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", handleAppInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  };
 
   // Password Change State
   const [currentPassword, setCurrentPassword] = useState("");
@@ -326,20 +350,6 @@ const Topbar = () => {
     );
   };
 
-  if (!isAdminRole(role) && window.innerWidth <= 768) {
-    return (
-      <div className="fixed inset-0 bg-gray-800 text-white flex items-center justify-center p-4">
-        <div className="text-center max-w-sm">
-          <h1 className="text-2xl font-bold mb-4">Access Restricted</h1>
-          <p className="text-lg">
-            This application is not accessible on mobile for your role. Please
-            use a desktop device.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <>
       <nav className="fixed top-0 left-0 right-0 z-50 bg-white text-slate-800 shadow-md">
@@ -354,6 +364,16 @@ const Topbar = () => {
               {menuItems.map((item) => renderMenuItem(item))}
             </div>
             <div className="flex items-center space-x-4">
+              {installPrompt && (
+                <button
+                  onClick={handleInstallApp}
+                  className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-md shadow-sm transition-colors"
+                  title="Install Sensitive CRM App"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>Install App</span>
+                </button>
+              )}
               {/* <button
                 onClick={toggleSearch}
                 className="p-2 hover:bg-blue-700 rounded-md"
