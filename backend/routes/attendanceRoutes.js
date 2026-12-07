@@ -5,7 +5,8 @@ const {
   logoutAttendance,
   getTotalAttendance,
   getTodayPresentCount,
-  getMonthlyAttendanceForEmployee
+  getMonthlyAttendanceForEmployee,
+  sendDailyAttendanceReport
 } = require('../controllers/attendancecontrollers');
 
 const multer = require('multer');
@@ -31,5 +32,8 @@ router.get('/present-today', getTodayPresentCount);
 
 // **Get monthly attendance for an employee**
 router.get("/employee/monthly-attendance/:empId", getMonthlyAttendanceForEmployee);
+
+// **Manually trigger or test daily attendance & work report email**
+router.post("/send-daily-report", sendDailyAttendanceReport);
 
 module.exports = router;

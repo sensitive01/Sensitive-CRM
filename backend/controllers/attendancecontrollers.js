@@ -2,7 +2,8 @@ const mongoose = require("mongoose");
 const attendanceModel = require("../models/attendanceModel");
 const employeeSchema = require("../models/employeeSchema");
 const Admin = require("../models/superadminModel");
-const { uploadImage } = require("../config/cloudinary"); 
+const { uploadImage } = require("../config/cloudinary");
+const { generateAndSendAttendanceReport } = require("../utils/attendanceReportService");
 
 /* =============================== CREATE ATTENDANCE (LOGIN) ================================ */ 
 exports.createAttendance = async (req, res) => { 
@@ -355,5 +356,25 @@ exports.getMonthlyAttendanceForEmployee = async (req, res) => {
   } catch (error) {
     console.error("Monthly Attendance Error:", error);
     res.status(500).json({ message: error.message });
+  }
+};
+
+exports.sendDailyAttendanceReport = async (req, res) => {
+  try {
+    const { date, to } = req.body || {};
+    const result = await generateAndSendAttendanceReport({
+      targetDate: date,
+      recipientEmail: to,
+    });
+    res.status(200).json({
+      message: "Daily attendance report sent successfully",
+      ...result,
+    });
+  } catch (error) {
+    console.error("Error sending daily attendance report:", error);
+    res.status(500).json({
+      message: "Failed to send daily attendance report",
+      error: error.message,
+    });
   }
 };
