@@ -1,57 +1,58 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense, lazy } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
-import Dashboard from "./components/Dashboard/Dashboard";
 import Topbar from "./components/Topbar/Topbar";
-import EmployeeTable from "./components/Employee/EmployeeTable";
-import Employee from "./components/Employee/Employee";
 import LoginPage from "./components/Login/Login";
-import SignUp from "./assets/SignUp";
-import TaskList from "./components/Task/Task";
-import ProjectManager from "./components/Project/Project";
-import ClientTable from "./components/Client/ClientTable";
-import Client from "./components/Client/Client";
-import AttendanceTable from "./components/AttendanceTable/AttendanceTable";
-import EmployeeAttendance from "./components/AttendanceTable/EmployeeAttendance";
-import Leave from "./components/Leave/Leave";
-import LeaveTable from "./components/Leave/LeaveTable";
-import TaskForm from "./components/Task/TaskForm";
-import ProjectForm from "./components/Project/ProjectForm";
-import ClientEdit from "./components/Client/ClientEdit";
-import LeaveEdit from "./components/Leave/LeaveEdit";
-import EmployeeEdit from "./components/Employee/EmployeeEdit";
-import AdminForm from "./components/Admin/AdminForm";
-import TaskEdit from "./components/Task/TaskEdit";
-import TaskDetail from "./components/Task/TaskDetail";
-import ProjectEdit from "./components/Project/ProjectEdit";
-import LeadForm from "./components/Leads/Leads";
-import LeadTable from "./components/Leads/LeadTable";
-import DailyLeads from "./components/Leads/DailyLeads";
 import Preloader from "./components/preloader/Preloader";
-import LeadEdit from "./components/Leads/LeadEdit";
-import Payments from "./components/Payments/Payments";
-import PaymentTable from "./components/Payments/PaymentTable";
-import Expenses from "./components/Expenses/Expenses";
-import ExpenseTable from "./components/Expenses/ExpensesTable";
-import ExpensesEdit from "./components/Expenses/ExpensesEdit";
-import PaymentEdit from "./components/Payments/PaymentEdit";
-import AdjustmentTable from "./components/Adjustment/AdjustmentTable";
-import Adjustment from "./components/Adjustment/Adjustment";
-import AdjustmentEdit from "./components/Adjustment/AdjustmentEdit";
-import MoM from "./components/MoM/MoM";
-import BlogPage from "./components/MoM/BlogPage";
-import MoMEdit from "./components/MoM/MoMEdit";
-import PayrollEmployee from "./components/PayrollEmployee/PayrollEmployee";
-import PayrollForm from "./components/PayrollEmployee/PayrollForm";
-import QuotationForm from "./components/Quotations/Quotations";
-import QuotationTable from "./components/Quotations/Quotationstable";
-import QuotationEdit from "./components/Quotations/QuotationsEdit";
-import SearchResults from "./components/SearchResults/SearchResults";
-import SearchLeads from "./components/SearchLeads/SearchLeads";
-import Requirements from "./components/Requirements/Requirements";
-import RequirementsForm from "./components/Requirements/RequirementsForm";
-import Preview from "./components/Requirements/Preview";
-import PreviewView from "./components/Requirements/PreviewView";
-import LoginLogs from "./components/Login/LoginLogs";
+
+const Dashboard = lazy(() => import("./components/Dashboard/Dashboard"));
+const EmployeeTable = lazy(() => import("./components/Employee/EmployeeTable"));
+const Employee = lazy(() => import("./components/Employee/Employee"));
+const SignUp = lazy(() => import("./assets/SignUp"));
+const TaskList = lazy(() => import("./components/Task/Task"));
+const ProjectManager = lazy(() => import("./components/Project/Project"));
+const ClientTable = lazy(() => import("./components/Client/ClientTable"));
+const Client = lazy(() => import("./components/Client/Client"));
+const AttendanceTable = lazy(() => import("./components/AttendanceTable/AttendanceTable"));
+const EmployeeAttendance = lazy(() => import("./components/AttendanceTable/EmployeeAttendance"));
+const Leave = lazy(() => import("./components/Leave/Leave"));
+const LeaveTable = lazy(() => import("./components/Leave/LeaveTable"));
+const TaskForm = lazy(() => import("./components/Task/TaskForm"));
+const ProjectForm = lazy(() => import("./components/Project/ProjectForm"));
+const ClientEdit = lazy(() => import("./components/Client/ClientEdit"));
+const LeaveEdit = lazy(() => import("./components/Leave/LeaveEdit"));
+const EmployeeEdit = lazy(() => import("./components/Employee/EmployeeEdit"));
+const AdminForm = lazy(() => import("./components/Admin/AdminForm"));
+const TaskEdit = lazy(() => import("./components/Task/TaskEdit"));
+const TaskDetail = lazy(() => import("./components/Task/TaskDetail"));
+const ProjectEdit = lazy(() => import("./components/Project/ProjectEdit"));
+const LeadForm = lazy(() => import("./components/Leads/Leads"));
+const LeadTable = lazy(() => import("./components/Leads/LeadTable"));
+const DailyLeads = lazy(() => import("./components/Leads/DailyLeads"));
+const LeadEdit = lazy(() => import("./components/Leads/LeadEdit"));
+const Payments = lazy(() => import("./components/Payments/Payments"));
+const PaymentTable = lazy(() => import("./components/Payments/PaymentTable"));
+const Expenses = lazy(() => import("./components/Expenses/Expenses"));
+const ExpenseTable = lazy(() => import("./components/Expenses/ExpensesTable"));
+const ExpensesEdit = lazy(() => import("./components/Expenses/ExpensesEdit"));
+const PaymentEdit = lazy(() => import("./components/Payments/PaymentEdit"));
+const AdjustmentTable = lazy(() => import("./components/Adjustment/AdjustmentTable"));
+const Adjustment = lazy(() => import("./components/Adjustment/Adjustment"));
+const AdjustmentEdit = lazy(() => import("./components/Adjustment/AdjustmentEdit"));
+const MoM = lazy(() => import("./components/MoM/MoM"));
+const BlogPage = lazy(() => import("./components/MoM/BlogPage"));
+const MoMEdit = lazy(() => import("./components/MoM/MoMEdit"));
+const PayrollEmployee = lazy(() => import("./components/PayrollEmployee/PayrollEmployee"));
+const PayrollForm = lazy(() => import("./components/PayrollEmployee/PayrollForm"));
+const QuotationForm = lazy(() => import("./components/Quotations/Quotations"));
+const QuotationTable = lazy(() => import("./components/Quotations/Quotationstable"));
+const QuotationEdit = lazy(() => import("./components/Quotations/QuotationsEdit"));
+const SearchResults = lazy(() => import("./components/SearchResults/SearchResults"));
+const SearchLeads = lazy(() => import("./components/SearchLeads/SearchLeads"));
+const Requirements = lazy(() => import("./components/Requirements/Requirements"));
+const RequirementsForm = lazy(() => import("./components/Requirements/RequirementsForm"));
+const Preview = lazy(() => import("./components/Requirements/Preview"));
+const PreviewView = lazy(() => import("./components/Requirements/PreviewView"));
+const LoginLogs = lazy(() => import("./components/Login/LoginLogs"));
 
 const RouteTransition = ({ children }) => {
   return <>{children}</>;
@@ -116,10 +117,11 @@ const AdminLayout = ({ children, loading }) => {
 
   return (
     <div className="app">
-      {loading && <Preloader />}
-      {!loading && <Topbar />}
+      <Topbar />
       <div className="main-content">
-        {children}
+        <Suspense fallback={<Preloader />}>
+          {children}
+        </Suspense>
       </div>
     </div>
   );
@@ -136,39 +138,7 @@ function App() {
 const RoutesWithPreloader = () => {
   const location = useLocation();
   const role = localStorage.getItem("role");
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const loadingRoutes = [
-      '/dashboard',
-      '/employee-table',
-      '/attendance-table',
-      '/leave-table',
-      '/task',
-      '/project',
-      '/client-table',
-      '/lead-table',
-      '/daily-leads',
-      '/converted-leads',
-      '/search-leads',
-      '/adjustment-table',
-      '/payments-table',
-      '/payroll-table',
-      '/expense-table',
-      '/momdetails',
-      '/quotation-table',
-      '/requirements-table',
-    ];
-
-    if (loadingRoutes.includes(location.pathname)) {
-      setLoading(true);
-      const timer = setTimeout(() => {
-        setLoading(false);
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-    setLoading(false);
-  }, [location]);
+  const loading = false;
 
   const employeeRoutes = [
     '/dashboard',
@@ -246,9 +216,25 @@ const RoutesWithPreloader = () => {
   };
 
   return (
-    <>
+    <Suspense fallback={<Preloader />}>
       <Routes>
-        <Route path="/" element={<Navigate to="/login" />} />
+        <Route
+          path="/"
+          element={
+            localStorage.getItem("empId") ? (
+              <Navigate
+                to={
+                  String(role || "").toLowerCase() === "employee"
+                    ? "/attendance-form"
+                    : "/dashboard"
+                }
+                replace
+              />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUp />} />
 
@@ -350,7 +336,7 @@ const RoutesWithPreloader = () => {
           }
         />
       </Routes>
-    </>
+    </Suspense>
   );
 };
 

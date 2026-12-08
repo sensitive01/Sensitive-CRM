@@ -83,6 +83,7 @@ export default function LoginLogs() {
   const [status, setStatus] = useState("ALL");
   const [loginMethod, setLoginMethod] = useState("ALL");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
   const [totalPages, setTotalPages] = useState(1);
 
   const fetchLogs = useCallback(async () => {
@@ -90,7 +91,7 @@ export default function LoginLogs() {
       setLoading(true);
       const res = await getLoginLogs({
         page,
-        limit: 25,
+        limit,
         search,
         status,
         loginMethod,
@@ -113,7 +114,7 @@ export default function LoginLogs() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, status, loginMethod]);
+  }, [page, limit, search, status, loginMethod]);
 
   useEffect(() => {
     fetchLogs();
@@ -286,7 +287,7 @@ export default function LoginLogs() {
                   {logs.map((log, idx) => (
                     <tr key={log._id} className="hover:bg-slate-50">
                       <td className="p-3 whitespace-nowrap text-xs font-semibold text-slate-600">
-                        {(page - 1) * 25 + idx + 1}
+                        {(page - 1) * limit + idx + 1}
                       </td>
                       <td className="p-3 whitespace-nowrap text-xs text-slate-600">
                         {formatDateTime(log.createdAt)}
@@ -376,9 +377,25 @@ export default function LoginLogs() {
             </div>
 
             <div className="flex flex-wrap gap-2 justify-between items-center p-4 border-t border-slate-200">
-              <span className="text-sm text-slate-600">
-                Page <strong>{page}</strong> of <strong>{totalPages}</strong>
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-slate-600">
+                  Page <strong>{page}</strong> of <strong>{totalPages}</strong>
+                </span>
+                <select
+                  value={limit}
+                  onChange={(e) => {
+                    setLimit(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  className="border border-slate-300 rounded px-2 py-1 text-xs bg-white text-slate-700"
+                >
+                  {[10, 25, 50, 100].map((ps) => (
+                    <option key={ps} value={ps}>
+                      Show {ps}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div className="space-x-2">
                 <button
                   onClick={() => setPage((p) => Math.max(p - 1, 1))}

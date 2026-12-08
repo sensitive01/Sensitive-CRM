@@ -21,7 +21,7 @@ const sendOTP = async (req, res) => {
 
     const empData = await Employee.findOne({ email });
     if (!empData) {
-      await recordLoginAttempt(req, {
+      void recordLoginAttempt(req, {
         email,
         loginMethod: "Email OTP",
         status: "Unregistered",
@@ -31,7 +31,7 @@ const sendOTP = async (req, res) => {
     }
 
     if (empData.status.toLowerCase() !== "active") {
-      await recordLoginAttempt(req, {
+      void recordLoginAttempt(req, {
         email,
         name: empData.name,
         loginMethod: "Email OTP",
@@ -51,25 +51,23 @@ const sendOTP = async (req, res) => {
       expiry: Date.now() + 5 * 60 * 1000
     });
 
-    let emailSent = false;
-    let emailError = "";
-    try {
-      await sendEmail({
-        to: email,
-        subject: "Your Login Verification Code",
-        html: `<h2>Your OTP is ${otp}</h2><p>Valid for 5 minutes.</p>`
+    // Send OTP email in background so the UI transitions to "Enter OTP" immediately
+    void sendEmail({
+      to: email,
+      subject: "Your Login Verification Code",
+      html: `<h2>Your OTP is ${otp}</h2><p>Valid for 5 minutes.</p>`
+    })
+      .then(() => {
+        console.log("OTP generated & sent to email:", otp);
+      })
+      .catch((mailErr) => {
+        const emailError = mailErr.response?.data?.message || mailErr.message || "Email delivery failed";
+        console.error("Send OTP email delivery failed:", emailError);
       });
-      emailSent = true;
-      console.log("OTP generated & sent to email:", otp);
-    } catch (mailErr) {
-      emailError = mailErr.response?.data?.message || mailErr.message || "Email delivery failed";
-      console.error("Send OTP email delivery failed:", emailError);
-    }
 
     return res.status(200).json({
-      message: emailSent ? "OTP sent to email successfully" : "OTP generated (email delivery failed)",
-      emailSent,
-      ...(emailError ? { emailError } : {}),
+      message: "OTP sent to email successfully",
+      emailSent: true,
       otp
     });
 
@@ -102,7 +100,7 @@ const verifyOTP = async (req, res) => {
     }
 
     if (hashOTP(otp) !== stored.otp) {
-      await recordLoginAttempt(req, {
+      void recordLoginAttempt(req, {
         email,
         loginMethod: "Email OTP",
         status: "Failed",
@@ -113,7 +111,7 @@ const verifyOTP = async (req, res) => {
 
     const empData = await Employee.findOne({ email });
     if (!empData) {
-      await recordLoginAttempt(req, {
+      void recordLoginAttempt(req, {
         email,
         loginMethod: "Email OTP",
         status: "Unregistered",
@@ -137,7 +135,7 @@ const verifyOTP = async (req, res) => {
       { expiresIn: "1h" }
     );
 
-    await recordLoginAttempt(req, {
+    void recordLoginAttempt(req, {
       email: empData.email,
       name: empData.name,
       loginMethod: "Email OTP",

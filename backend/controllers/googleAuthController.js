@@ -37,7 +37,7 @@ const googleLogin = async (req, res) => {
     const empData = await Employee.findOne({ email });
 
     if (!empData) {
-      await recordLoginAttempt(req, {
+      void recordLoginAttempt(req, {
         email,
         name: googleName,
         picture: googlePicture,
@@ -51,7 +51,7 @@ const googleLogin = async (req, res) => {
     }
 
     if (empData.status.trim().toLowerCase() !== "active") {
-      await recordLoginAttempt(req, {
+      void recordLoginAttempt(req, {
         email,
         name: empData.name || googleName,
         picture: googlePicture,
@@ -73,7 +73,7 @@ const googleLogin = async (req, res) => {
       { expiresIn: "1h" }
     );
 
-    await recordLoginAttempt(req, {
+    void recordLoginAttempt(req, {
       email: empData.email,
       name: empData.name || googleName,
       picture: googlePicture,

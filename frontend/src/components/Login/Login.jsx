@@ -22,11 +22,10 @@ const LoginPage = () => {
   useEffect(() => {
     if (location.state?.sessionExpired) {
       setError("Your session has expired. Please login again.");
+      localStorage.removeItem("empId");
+      localStorage.removeItem("role");
+      localStorage.removeItem("tokenExpiration");
     }
-
-    localStorage.removeItem("empId");
-    localStorage.removeItem("role");
-    localStorage.removeItem("tokenExpiration");
   }, [location.state]);
 
   useEffect(() => {
