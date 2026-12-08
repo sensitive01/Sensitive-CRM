@@ -1,6 +1,22 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import gmbCategories from "../../components/GmbCategoriesData";
+
+const DEFAULT_LAT = 12.9716;
+const DEFAULT_LNG = 77.5946;
+
+const pinIcon = L.divIcon({
+  className: "",
+  html: `<div style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-100%);">
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="#2563eb" stroke="#ffffff" stroke-width="2">
+      <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
+    </svg>
+  </div>`,
+  iconSize: [0, 0],
+  iconAnchor: [0, 0],
+});
 
 function SearchLeads() {
   const [searchData, setSearchData] = useState({
@@ -9,6 +25,11 @@ function SearchLeads() {
     longitude: "",
     radius: 10,
   });
+  const [categories, setCategories] = useState([]);
+  const [searchedCategories, setSearchedCategories] = useState([]);
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("ALL");
+  const [mapQuery, setMapQuery] = useState("");
+  const [searchingPlace, setSearchingPlace] = useState(false);
   const [results, setResults] = useState([]);
   const [showResults, setShowResults] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -19,6 +40,26 @@ function SearchLeads() {
   const [placeDetails, setPlaceDetails] = useState(null);
   const [showPopup, setShowPopup] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState(false);
+
+  const mapContainerRef = useRef(null);
+  const mapInstanceRef = useRef(null);
+  const markerRef = useRef(null);
+  const circleRef = useRef(null);
+
+  const addCategory = (raw) => {
+    const val = String(raw || "").trim();
+    if (!val) return;
+    setCategories((prev) => {
+      if (prev.some((c) => c.toLowerCase() === val.toLowerCase())) return prev;
+      return [...prev, val];
+    });
+    setSearchData((prev) => ({ ...prev, type: "" }));
+    setSuggestions([]);
+  };
+
+  const removeCategory = (cat) => {
+    setCategories((prev) => prev.filter((c) => c !== cat));
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -35,8 +76,105 @@ function SearchLeads() {
   };
 
   const handleSelectSuggestion = (item) => {
-    setSearchData((prev) => ({ ...prev, type: item }));
-    setSuggestions([]);
+    addCategory(item);
+  };
+
+  useEffect(() => {
+    if (showResults || loading || !mapContainerRef.current) return;
+
+    const parsedLat = parseFloat(searchData.latitude);
+    const parsedLng = parseFloat(searchData.longitude);
+    const hasCoords = !Number.isNaN(parsedLat) && !Number.isNaN(parsedLng);
+    const startLat = hasCoords ? parsedLat : DEFAULT_LAT;
+    const startLng = hasCoords ? parsedLng : DEFAULT_LNG;
+
+    const map = L.map(mapContainerRef.current).setView(
+      [startLat, startLng],
+      hasCoords ? 13 : 11,
+    );
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
+    }).addTo(map);
+
+    const marker = L.marker([startLat, startLng], {
+      draggable: true,
+      icon: pinIcon,
+    }).addTo(map);
+
+    const circle = L.circle([startLat, startLng], {
+      radius: Number(searchData.radius || 10) * 1000,
+      color: "#2563eb",
+      fillColor: "#3b82f6",
+      fillOpacity: 0.12,
+      weight: 1.5,
+    }).addTo(map);
+
+    const updateCoords = (latlng) => {
+      const lat = latlng.lat.toFixed(6);
+      const lng = latlng.lng.toFixed(6);
+      marker.setLatLng(latlng);
+      circle.setLatLng(latlng);
+      setSearchData((prev) => ({
+        ...prev,
+        latitude: lat,
+        longitude: lng,
+      }));
+    };
+
+    map.on("click", (e) => updateCoords(e.latlng));
+    marker.on("dragend", () => updateCoords(marker.getLatLng()));
+
+    mapInstanceRef.current = map;
+    markerRef.current = marker;
+    circleRef.current = circle;
+
+    return () => {
+      map.remove();
+      mapInstanceRef.current = null;
+      markerRef.current = null;
+      circleRef.current = null;
+    };
+  }, [showResults, loading]);
+
+  useEffect(() => {
+    if (!mapInstanceRef.current || !markerRef.current || !circleRef.current) return;
+    const lat = parseFloat(searchData.latitude);
+    const lng = parseFloat(searchData.longitude);
+    if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+      markerRef.current.setLatLng([lat, lng]);
+      circleRef.current.setLatLng([lat, lng]);
+      mapInstanceRef.current.panTo([lat, lng]);
+    }
+    circleRef.current.setRadius(Number(searchData.radius || 10) * 1000);
+  }, [searchData.latitude, searchData.longitude, searchData.radius]);
+
+  const handleSearchMapPlace = async () => {
+    const q = mapQuery.trim();
+    if (!q) return;
+    try {
+      setSearchingPlace(true);
+      setError(null);
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
+      );
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        const lat = parseFloat(data[0].lat).toFixed(6);
+        const lng = parseFloat(data[0].lon).toFixed(6);
+        setSearchData((prev) => ({ ...prev, latitude: lat, longitude: lng }));
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.setView([parseFloat(lat), parseFloat(lng)], 13);
+        }
+      } else {
+        setError(`Could not find location "${q}" on map.`);
+      }
+    } catch (err) {
+      console.error("Map place search failed:", err);
+      setError("Failed to search location on map.");
+    } finally {
+      setSearchingPlace(false);
+    }
   };
 
   const handleFetchLocation = () => {
@@ -66,29 +204,56 @@ function SearchLeads() {
     }
   };
 
-  const fetchPlacesData = async () => {
+  const fetchPlacesData = async (activeCategories) => {
     try {
       setLoading(true);
       setError(null);
 
-      const { latitude, longitude, radius, type } = searchData;
-      const encodedType = encodeURIComponent(
-        type.replace(/\s+/g, "_").toLowerCase(),
+      const { latitude, longitude, radius } = searchData;
+      const responses = await Promise.all(
+        activeCategories.map(async (cat) => {
+          const encodedType = encodeURIComponent(
+            cat.replace(/\s+/g, "_").toLowerCase(),
+          );
+          const apiUrl = `${import.meta.env.VITE_BASE_URL}/api/places?latitude=${latitude}&longitude=${longitude}&radius=${radius}&type=${encodedType}`;
+          const res = await fetch(apiUrl);
+          const data = await res.json();
+          return { cat, data };
+        }),
       );
 
-      const apiUrl = `${import.meta.env.VITE_BASE_URL}/api/places?latitude=${latitude}&longitude=${longitude}&radius=${radius}&type=${encodedType}`;
+      const mergedById = new Map();
+      let hasOk = false;
+      let lastErrorStatus = null;
 
-      console.log("Fetching from URL:", apiUrl);
+      for (const { cat, data } of responses) {
+        if (data.status === "OK") {
+          hasOk = true;
+          for (const place of data.results || []) {
+            const existing = mergedById.get(place.place_id);
+            if (existing) {
+              if (!existing._matchedCategories.includes(cat)) {
+                existing._matchedCategories.push(cat);
+              }
+            } else {
+              mergedById.set(place.place_id, {
+                ...place,
+                _matchedCategories: [cat],
+              });
+            }
+          }
+        } else if (data.status && data.status !== "ZERO_RESULTS") {
+          lastErrorStatus = data.status;
+        }
+      }
 
-      const response = await fetch(apiUrl);
-      const data = await response.json();
-      console.log("API Response Data:", data);
-
-      if (data.status === "OK") {
-        setResults(data.results || []);
+      if (hasOk || !lastErrorStatus) {
+        setSearchedCategories(activeCategories);
+        setSelectedCategoryFilter("ALL");
+        setResults(Array.from(mergedById.values()));
         setShowResults(true);
       } else {
-        setError(`API Error: ${data.status || "Unknown error"}`);
+        setError(`API Error: ${lastErrorStatus}`);
       }
 
       setLoading(false);
@@ -104,14 +269,25 @@ function SearchLeads() {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!searchData.latitude || !searchData.longitude) {
-      setError("Latitude and longitude are required.");
+      setError("Please pick a location on the map, fetch your location, or enter latitude and longitude.");
       return;
     }
-    if (!searchData.type) {
-      setError("Search type is required.");
+
+    const activeCategories = [...categories];
+    const pending = searchData.type.trim();
+    if (
+      pending &&
+      !activeCategories.some((c) => c.toLowerCase() === pending.toLowerCase())
+    ) {
+      activeCategories.push(pending);
+    }
+
+    if (activeCategories.length === 0) {
+      setError("Please add at least one search category.");
       return;
     }
-    fetchPlacesData();
+
+    fetchPlacesData(activeCategories);
   };
 
   const handleNewSearch = () => {
@@ -182,21 +358,36 @@ function SearchLeads() {
               </div>
             )}
 
-            <div className="relative flex flex-col col-span-full md:col-span-1">
+            <div className="relative flex flex-col col-span-full">
               <label className="block text-sm font-medium pb-2">
-                Search Type:
+                Search Categories (add one or more):
               </label>
-              <input
-                type="text"
-                name="type"
-                value={searchData.type}
-                onChange={handleChange}
-                placeholder="e.g. restaurant, hospital, atm"
-                className="border border-gray-300 p-3 rounded-lg"
-                required
-              />
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  name="type"
+                  value={searchData.type}
+                  onChange={handleChange}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addCategory(searchData.type);
+                    }
+                  }}
+                  placeholder="e.g. restaurant, hospital, atm"
+                  className="border border-gray-300 p-3 rounded-lg flex-1 min-w-0"
+                  required={categories.length === 0}
+                />
+                <button
+                  type="button"
+                  onClick={() => addCategory(searchData.type)}
+                  className="bg-slate-700 hover:bg-slate-800 text-white font-medium px-4 py-3 rounded-lg whitespace-nowrap"
+                >
+                  + Add
+                </button>
+              </div>
               {suggestions.length > 0 && (
-                <ul className="absolute z-10 mt-1 max-h-48 overflow-y-auto bg-white border border-gray-300 rounded-lg shadow-md w-full top-20">
+                <ul className="absolute z-[1000] mt-1 max-h-48 overflow-y-auto bg-white border border-gray-300 rounded-lg shadow-md w-full top-20">
                   {suggestions.map((item, index) => (
                     <li
                       key={index}
@@ -207,6 +398,26 @@ function SearchLeads() {
                     </li>
                   ))}
                 </ul>
+              )}
+              {categories.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {categories.map((cat) => (
+                    <span
+                      key={cat}
+                      className="inline-flex items-center gap-1.5 bg-blue-100 text-blue-800 text-xs sm:text-sm font-medium px-3 py-1 rounded-full"
+                    >
+                      {cat}
+                      <button
+                        type="button"
+                        onClick={() => removeCategory(cat)}
+                        className="text-blue-600 hover:text-blue-900 font-bold leading-none"
+                        aria-label={`Remove ${cat}`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
 
@@ -240,7 +451,7 @@ function SearchLeads() {
               />
             </div>
 
-            <div className="flex items-end col-span-full">
+            <div className="flex items-end col-span-full md:col-span-1">
               <button
                 type="button"
                 onClick={handleFetchLocation}
@@ -248,6 +459,39 @@ function SearchLeads() {
               >
                 Fetch My Location
               </button>
+            </div>
+
+            <div className="col-span-full flex flex-col gap-2">
+              <label className="block text-sm font-medium">
+                Or Choose Location on Map (click or drag pin):
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={mapQuery}
+                  onChange={(e) => setMapQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleSearchMapPlace();
+                    }
+                  }}
+                  placeholder="Search city, area, or landmark on map..."
+                  className="border border-gray-300 p-2.5 rounded-lg flex-1 min-w-0 text-sm bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleSearchMapPlace}
+                  disabled={searchingPlace}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2.5 rounded-lg whitespace-nowrap disabled:opacity-60"
+                >
+                  {searchingPlace ? "Finding..." : "Find on Map"}
+                </button>
+              </div>
+              <div
+                ref={mapContainerRef}
+                className="w-full h-64 sm:h-80 rounded-lg border border-gray-300 z-0"
+              />
             </div>
 
             <div className="col-span-full flex flex-col">
@@ -285,23 +529,59 @@ function SearchLeads() {
         <div className="pt-12 sm:pt-16">
           <div className="flex flex-wrap gap-3 justify-between items-center mb-6 sm:mb-8">
             <h2 className="text-2xl sm:text-3xl font-bold">Search Results</h2>
-            <button
-              onClick={handleNewSearch}
-              className="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded transition-colors"
-            >
-              New Search
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {searchedCategories.length > 1 && (
+                <select
+                  value={selectedCategoryFilter}
+                  onChange={(e) => setSelectedCategoryFilter(e.target.value)}
+                  className="border border-gray-300 rounded-md px-3 py-2 text-sm bg-white text-gray-700 font-medium"
+                  aria-label="Filter results by category"
+                >
+                  <option value="ALL">
+                    All Categories ({results.length})
+                  </option>
+                  {searchedCategories.map((cat) => {
+                    const count = results.filter((r) =>
+                      r._matchedCategories?.includes(cat),
+                    ).length;
+                    return (
+                      <option key={cat} value={cat}>
+                        {cat} ({count})
+                      </option>
+                    );
+                  })}
+                </select>
+              )}
+              <button
+                onClick={handleNewSearch}
+                className="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded transition-colors"
+              >
+                New Search
+              </button>
+            </div>
           </div>
 
-          {results.length === 0 ? (
-            <div className="text-center p-8 bg-gray-50 rounded-lg border border-gray-200">
-              <p className="text-xl text-gray-600">
-                No results found. Please try different search criteria.
-              </p>
-            </div>
-          ) : (
+          {(() => {
+            const filteredResults =
+              selectedCategoryFilter === "ALL"
+                ? results
+                : results.filter((r) =>
+                    r._matchedCategories?.includes(selectedCategoryFilter),
+                  );
+
+            if (filteredResults.length === 0) {
+              return (
+                <div className="text-center p-8 bg-gray-50 rounded-lg border border-gray-200">
+                  <p className="text-xl text-gray-600">
+                    No results found. Please try different search criteria.
+                  </p>
+                </div>
+              );
+            }
+
+            return (
             <div className="flex flex-col space-y-4">
-              {results.map((place, index) => (
+              {filteredResults.map((place, index) => (
                 <div
                   key={place.place_id || index}
                   className="flex flex-col bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200 cursor-pointer border border-gray-200 overflow-hidden"
@@ -401,7 +681,8 @@ function SearchLeads() {
                 </div>
               ))}
             </div>
-          )}
+            );
+          })()}
         </div>
       )}
 
