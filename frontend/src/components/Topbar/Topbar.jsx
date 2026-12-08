@@ -17,6 +17,7 @@ import {
   Settings,
   LogOut,
   Download,
+  ShieldCheck,
 } from "lucide-react";
 import { FaPowerOff } from "react-icons/fa";
 import logo from "../../assets/logo_white_ST.png";
@@ -363,7 +364,17 @@ const Topbar = () => {
             <div className="hidden md:flex items-center space-x-4">
               {menuItems.map((item) => renderMenuItem(item))}
             </div>
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-3 sm:space-x-4">
+              {role === "Superadmin" && (
+                <Link
+                  to="/login-logs"
+                  className="flex items-center gap-1.5 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-600 text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-1.5 rounded-md border border-slate-200 transition-colors"
+                  title="Login Activity & Attempts"
+                >
+                  <ShieldCheck className="h-4 w-4 text-blue-600" />
+                  <span className="hidden sm:inline">Login Logs</span>
+                </Link>
+              )}
               {installPrompt && (
                 <button
                   onClick={handleInstallApp}
@@ -474,6 +485,16 @@ const Topbar = () => {
               <div className="flex flex-col h-full pt-20 pb-6">
                 {menuItems.map((item) => renderMenuItem(item, true))}
                 <div className="mt-4 border-t border-slate-200 pt-2">
+                  {role === "Superadmin" && (
+                    <Link
+                      to="/login-logs"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center w-full px-4 py-3 text-slate-700 hover:bg-slate-100"
+                    >
+                      <ShieldCheck className="mr-2 h-5 w-5 text-blue-600" />
+                      Login Logs
+                    </Link>
+                  )}
                   <button
                     type="button"
                     className="flex items-center w-full px-4 py-3 text-slate-700 hover:bg-slate-100 text-left"

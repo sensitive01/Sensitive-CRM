@@ -1,6 +1,7 @@
 const { OAuth2Client } = require("google-auth-library");
 const Employee = require("../models/employeeSchema");
 const jwt = require("jsonwebtoken");
+const { recordLoginAttempt } = require("../utils/loginTracker");
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -29,17 +30,37 @@ const googleLogin = async (req, res) => {
 
     const payload = ticket.getPayload();
     const email = payload.email;
+    const googleName = payload.name || "";
+    const googlePicture = payload.picture || "";
 
     // ✅ Check employee in DB
     const empData = await Employee.findOne({ email });
 
     if (!empData) {
+      await recordLoginAttempt(req, {
+        email,
+        name: googleName,
+        picture: googlePicture,
+        loginMethod: "Google",
+        status: "Unregistered",
+        reason: "Employee not registered",
+      });
       return res.status(404).json({
         message: "Employee not registered",
       });
     }
 
     if (empData.status.trim().toLowerCase() !== "active") {
+      await recordLoginAttempt(req, {
+        email,
+        name: empData.name || googleName,
+        picture: googlePicture,
+        loginMethod: "Google",
+        status: "Inactive",
+        reason: "Account inactive",
+        role: empData.role,
+        empId: empData.empId,
+      });
       return res.status(403).json({
         message: "Your account is inactive. Contact admin.",
       });
@@ -51,6 +72,16 @@ const googleLogin = async (req, res) => {
       process.env.JWT_SECRET,
       { expiresIn: "1h" }
     );
+
+    await recordLoginAttempt(req, {
+      email: empData.email,
+      name: empData.name || googleName,
+      picture: googlePicture,
+      loginMethod: "Google",
+      status: "Success",
+      role: empData.role,
+      empId: empData.empId,
+    });
 
     return res.status(200).json({
       message: "Google login successful",

@@ -95,8 +95,10 @@ const { startAttendanceReportScheduler } = require("./utils/attendanceReportServ
 
 // ✅ NEW GOOGLE AUTH ROUTE
 const googleAuthRoutes = require("./routes/googleAuthRoutes");
+const loginLogRoutes = require("./routes/loginLogRoutes");
 
 const app = express();
+app.set("trust proxy", true);
 const PORT = 3000;
 
 app.use(cors());
@@ -119,6 +121,7 @@ app.use("/api", placesRoutes);
 app.use("/api/place-details", placeDetailsRoute);
 app.use("/api/preview", previewRoutes);
 app.use("/api/daily-feeds", dailyFeedRoutes);
+app.use("/api/login-logs", loginLogRoutes);
 
 // 🔐 AUTH ROUTES
 app.use("/auth", googleAuthRoutes);              // ✅ Google Login

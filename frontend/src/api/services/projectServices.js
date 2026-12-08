@@ -614,3 +614,13 @@ export const googleLogin = async (googleToken) => {
 
   return response;
 };
+
+// ================= LOGIN LOGS =================
+
+export const getLoginLogs = async (params = {}) => {
+  return projectServices.get("/api/login-logs", { params });
+};
+
+export const deleteLoginLog = async (id) => {
+  return projectServices.delete(`/api/login-logs/${id}`);
+};

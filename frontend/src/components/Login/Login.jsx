@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { GoogleLogin } from "@react-oauth/google";
 import logo from "../../assets/logo light.png";
-import { sendOTP, verifyOTP } from "../../api/services/projectServices";
+import { sendOTP, verifyOTP, googleLogin } from "../../api/services/projectServices";
 import { AlertCircle, Loader, Copy, Check } from "lucide-react";
 
 const LoginPage = () => {
@@ -186,6 +187,49 @@ const LoginPage = () => {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleGoogleSuccess = async (credentialResponse) => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await googleLogin(credentialResponse.credential);
+      if (response.status === 200) {
+        const employeeData = response.data.employee || response.data.admin;
+        if (employeeData.status?.toLowerCase().trim() !== "active") {
+          setError("Your account is inactive. Contact admin.");
+          return;
+        }
+
+        const { _id, role, empId, name } = employeeData;
+        localStorage.setItem("empId", _id);
+        localStorage.setItem("role", role);
+        localStorage.setItem("stid", empId);
+        localStorage.setItem("name", name);
+
+        if (response.data.token) {
+          localStorage.setItem("token", response.data.token);
+        }
+
+        const expirationTime = new Date().getTime() + 10 * 60 * 1000;
+        localStorage.setItem("tokenExpiration", expirationTime.toString());
+
+        const from =
+          location.state?.from ||
+          (String(role || "").toLowerCase() === "employee"
+            ? "/attendance-form"
+            : "/dashboard");
+
+        navigate(from, { replace: true });
+      }
+    } catch (error) {
+      console.error("Google Login Error:", error);
+      setError(
+        error.response?.data?.message || "Google Login Failed. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="flex items-center justify-center min-h-screen bg-gray-100 px-4 relative">
       <div className="w-full max-w-sm p-6 bg-blue-500 rounded-lg shadow-md">
@@ -312,6 +356,25 @@ const LoginPage = () => {
             )}
           </button>
         </form>
+
+        {!otpSent && (
+          <div className="mt-5">
+            <div className="flex items-center my-4">
+              <div className="flex-1 h-px bg-blue-300"></div>
+              <span className="px-3 text-xs font-semibold text-white uppercase">
+                OR
+              </span>
+              <div className="flex-1 h-px bg-blue-300"></div>
+            </div>
+            <div className="flex justify-center">
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => setError("Google Login Failed. Please try again.")}
+                width="300"
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

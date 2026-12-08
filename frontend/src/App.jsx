@@ -51,6 +51,7 @@ import Requirements from "./components/Requirements/Requirements";
 import RequirementsForm from "./components/Requirements/RequirementsForm";
 import Preview from "./components/Requirements/Preview";
 import PreviewView from "./components/Requirements/PreviewView";
+import LoginLogs from "./components/Login/LoginLogs";
 
 const RouteTransition = ({ children }) => {
   return <>{children}</>;
@@ -125,17 +126,16 @@ const AdminLayout = ({ children, loading }) => {
 };
 
 function App() {
-  const role = localStorage.getItem("role");
-
   return (
     <Router>
-      <RoutesWithPreloader role={role} />
+      <RoutesWithPreloader />
     </Router>
   );
 }
 
-const RoutesWithPreloader = ({ role }) => {
+const RoutesWithPreloader = () => {
   const location = useLocation();
+  const role = localStorage.getItem("role");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -234,6 +234,7 @@ const RoutesWithPreloader = ({ role }) => {
     '/search-leads',
     '/search-results',
     '/requirements-table',
+    '/login-logs',
   ];
 
   const isValidPath = (path) => {
@@ -340,6 +341,7 @@ const RoutesWithPreloader = ({ role }) => {
                     <Route path="/quotation-edit/:id" element={<QuotationEdit />} />
                     <Route path="/search-results" element={<SearchResults />} />
                     <Route path="/requirements-table" element={<Requirements />} />
+                    <Route path="/login-logs" element={<LoginLogs />} />
                     <Route path="*" element={<Navigate to="/login" replace />} />
                   </Routes>
                 </AdminLayout>

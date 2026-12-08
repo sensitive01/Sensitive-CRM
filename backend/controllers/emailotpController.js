@@ -2,6 +2,7 @@ const Employee = require("../models/employeeSchema");
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const sendEmail = require("../utils/sendEmail");
+const { recordLoginAttempt } = require("../utils/loginTracker");
 
 // TEMP store (replace with Redis in production)
 const otpStore = new Map();
@@ -20,10 +21,25 @@ const sendOTP = async (req, res) => {
 
     const empData = await Employee.findOne({ email });
     if (!empData) {
+      await recordLoginAttempt(req, {
+        email,
+        loginMethod: "Email OTP",
+        status: "Unregistered",
+        reason: "Employee not found (OTP request)",
+      });
       return res.status(404).json({ message: "Employee not found" });
     }
 
     if (empData.status.toLowerCase() !== "active") {
+      await recordLoginAttempt(req, {
+        email,
+        name: empData.name,
+        loginMethod: "Email OTP",
+        status: "Inactive",
+        reason: "Account inactive (OTP request)",
+        role: empData.role,
+        empId: empData.empId,
+      });
       return res.status(403).json({ message: "Account inactive" });
     }
 
@@ -86,11 +102,23 @@ const verifyOTP = async (req, res) => {
     }
 
     if (hashOTP(otp) !== stored.otp) {
+      await recordLoginAttempt(req, {
+        email,
+        loginMethod: "Email OTP",
+        status: "Failed",
+        reason: "Invalid OTP",
+      });
       return res.status(401).json({ message: "Invalid OTP" });
     }
 
     const empData = await Employee.findOne({ email });
     if (!empData) {
+      await recordLoginAttempt(req, {
+        email,
+        loginMethod: "Email OTP",
+        status: "Unregistered",
+        reason: "Employee not found",
+      });
       return res.status(404).json({ message: "Employee not found" });
     }
 
@@ -108,6 +136,15 @@ const verifyOTP = async (req, res) => {
       process.env.JWT_SECRET,
       { expiresIn: "1h" }
     );
+
+    await recordLoginAttempt(req, {
+      email: empData.email,
+      name: empData.name,
+      loginMethod: "Email OTP",
+      status: "Success",
+      role: empData.role,
+      empId: empData.empId,
+    });
 
     return res.status(200).json({
       message: "Login successful",
