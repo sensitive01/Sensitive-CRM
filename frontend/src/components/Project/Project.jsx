@@ -389,88 +389,84 @@ const ProjectManager = () => {
   );
 
   return (
-    <div className="mx-auto p-4 mt-6">
-      <h2 className="text-4xl font-bold mb-10 text-center mt-24">
+    <div className="w-full max-w-full mx-auto p-3 sm:p-4 mt-4 sm:mt-6 overflow-x-hidden">
+      <h2 className="text-2xl sm:text-4xl font-bold mb-6 sm:mb-10 text-center mt-20 sm:mt-24">
         Project List
       </h2>
-      <div className="mt-12">
-        <div className="flex justify-between items-center mb-6">
-          <div className="relative">
+      <div className="mt-6 sm:mt-12">
+        <div className="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-4 mb-6">
+          <div className="relative w-full lg:w-64">
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search projects..."
-              className="border border-blue-500 p-2 rounded w-64 pl-8"
+              className="border border-blue-500 p-2 rounded w-full pl-8"
             />
-            <FaFilter className="absolute left-2 top-3 text-blue-500" />
+            <FaFilter className="absolute left-2.5 top-3 text-blue-500" />
           </div>
 
-          <div className="flex space-x-4 items-center -mt-6">
-            {role === "Superadmin" && (
-              <>
-                <div>
-                  <label htmlFor="startDate" className="block">
-                    Start Date
-                  </label>
-                  <input
-                    type="date"
-                    id="startDate"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="border border-blue-500 p-2 rounded w-32"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="endDate" className="block">
-                    End Date
-                  </label>
-                  <input
-                    type="date"
-                    id="endDate"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="border border-blue-500 p-2 rounded w-32"
-                  />
-                </div>
+          {role === "Superadmin" && (
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 items-end">
+              <div>
+                <label htmlFor="startDate" className="block text-sm mb-1">
+                  Start Date
+                </label>
+                <input
+                  type="date"
+                  id="startDate"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="border border-blue-500 p-2 rounded w-full sm:w-36"
+                />
+              </div>
+              <div>
+                <label htmlFor="endDate" className="block text-sm mb-1">
+                  End Date
+                </label>
+                <input
+                  type="date"
+                  id="endDate"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="border border-blue-500 p-2 rounded w-full sm:w-36"
+                />
+              </div>
+              <button
+                onClick={applyDateFilter}
+                className="bg-blue-500 hover:bg-blue-600 transition text-white px-4 sm:px-6 py-2 rounded h-10 text-sm whitespace-nowrap"
+              >
+                Apply Filter
+              </button>
+              {(isFilterApplied || searchTerm !== "") && (
                 <button
-                  onClick={applyDateFilter}
-                  className="bg-blue-500 hover:bg-blue-600 transition text-white px-6 py-2 rounded h-10 w-auto text-sm mt-6"
+                  onClick={clearFilter}
+                  className="bg-gray-500 hover:bg-gray-600 transition text-white px-4 sm:px-6 py-2 rounded h-10 text-sm whitespace-nowrap"
                 >
-                  Apply Filter
+                  Clear Filter
                 </button>
-                {(isFilterApplied || searchTerm !== "") && (
-                  <button
-                    onClick={clearFilter}
-                    className="bg-gray-500 hover:bg-gray-600 transition text-white px-6 py-2 rounded h-10 w-auto text-sm mt-6"
-                  >
-                    Clear Filter
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-          <div className="flex space-x-4">
-            {role === "Superadmin" && (
+              )}
+            </div>
+          )}
+          {role === "Superadmin" && (
+            <div className="flex flex-wrap gap-3">
               <button
                 onClick={handleAddProject}
-                className="bg-blue-500 text-white px-6 py-2 rounded flex items-center hover:bg-blue-600"
+                className="flex-1 sm:flex-none justify-center bg-blue-500 text-white px-4 sm:px-6 py-2 rounded flex items-center hover:bg-blue-600 text-sm sm:text-base whitespace-nowrap"
               >
                 Add Project
               </button>
-            )}
-            {role === "Superadmin" && (
               <button
                 onClick={handleExportData}
-                className="bg-green-500 text-white px-6 py-2 rounded flex items-center hover:bg-green-600"
+                className="flex-1 sm:flex-none justify-center bg-green-500 text-white px-4 sm:px-6 py-2 rounded flex items-center hover:bg-green-600 text-sm sm:text-base whitespace-nowrap"
               >
                 <FaFileDownload className="mr-2" /> Export Data
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
-        <div className="overflow-x-auto bg-white shadow-md rounded-lg">
+        <div className="bg-white shadow-md rounded-lg overflow-hidden">
           {paginatedProjects.length === 0 ? (
             <p className="text-center p-4">No project records found.</p>
           ) : loading ? (
@@ -479,7 +475,8 @@ const ProjectManager = () => {
             <p className="text-center p-4 text-red-500">{error}</p>
           ) : (
             <>
-              <table className="w-full">
+              <div className="overflow-x-auto">
+                <table className="w-full">
                 <thead className="bg-[#2563eb] text-white border-b">
                   <tr>
                     <th className="p-4 text-center cursor-pointer whitespace-nowrap">
@@ -638,9 +635,10 @@ const ProjectManager = () => {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
 
-              <div className="flex justify-between items-center p-4">
+              <div className="flex flex-wrap gap-2 justify-between items-center p-4 border-t border-gray-100">
                 <div>
                   <span>
                     Page{" "}

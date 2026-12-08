@@ -419,57 +419,58 @@ const AttendanceTableContent = () => {
     if (error) return <p className="text-center text-red-500 p-6">Error: {error}</p>;
 
     return (
-        <div className="mx-auto p-6">
+        <div className="w-full max-w-full mx-auto p-3 sm:p-6 overflow-x-hidden">
             
-            <h2 className="text-4xl font-bold mb-10 text-center mt-24">Attendance Records</h2>
+            <h2 className="text-2xl sm:text-4xl font-bold mb-6 sm:mb-10 text-center mt-20 sm:mt-24">Attendance Records</h2>
 
             {/* FILTER & ACTIONS */}
-            <div className="flex justify-between items-center mb-4 flex-wrap gap-4 sticky top-0 bg-white z-10 p-2 shadow">
-                <div className="relative">
+            <div className="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-4 mb-4 bg-white p-3 rounded-lg shadow">
+                <div className="relative w-full lg:w-64">
                     <input
                         type="text"
                         value={searchText}
                         onChange={(e) => handleSearch(e.target.value)}
                         placeholder="Search records..."
-                        className="border border-blue-500 p-2 rounded w-64 pl-8"
+                        className="border border-blue-500 p-2 rounded w-full pl-8"
                     />
-                    <FaFilter className="absolute left-2 top-3 text-blue-500" />
+                    <FaFilter className="absolute left-2.5 top-3 text-blue-500" />
                 </div>
 
-                <div className="flex space-x-4 items-center">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 items-end">
                     <div>
-                        <label htmlFor="startDate" className="block">Start Date</label>
-                        <input type="date" id="startDate" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="border border-blue-500 p-2 rounded w-32" />
+                        <label htmlFor="startDate" className="block text-sm mb-1">Start Date</label>
+                        <input type="date" id="startDate" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="border border-blue-500 p-2 rounded w-full sm:w-36" />
                     </div>
                     <div>
-                        <label htmlFor="endDate" className="block">End Date</label>
-                        <input type="date" id="endDate" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="border border-blue-500 p-2 rounded w-32" />
+                        <label htmlFor="endDate" className="block text-sm mb-1">End Date</label>
+                        <input type="date" id="endDate" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="border border-blue-500 p-2 rounded w-full sm:w-36" />
                     </div>
-                    <button onClick={handleDateFilterChange} className="bg-blue-500 hover:bg-blue-600 transition text-white px-6 py-2 rounded h-10 w-auto text-sm mt-6">Apply Filter</button>
+                    <button onClick={handleDateFilterChange} className="bg-blue-500 hover:bg-blue-600 transition text-white px-4 sm:px-6 py-2 rounded h-10 text-sm whitespace-nowrap">Apply Filter</button>
                     {(isFilterApplied || searchText) && (
-                        <button onClick={clearFilter} className="bg-gray-500 hover:bg-gray-600 transition text-white px-6 py-2 rounded h-10 w-auto text-sm mt-6">Clear Filter</button>
+                        <button onClick={clearFilter} className="bg-gray-500 hover:bg-gray-600 transition text-white px-4 sm:px-6 py-2 rounded h-10 text-sm whitespace-nowrap">Clear Filter</button>
                     )}
                 </div>
 
-                <div className="flex space-x-4 flex-wrap">
+                <div className="flex flex-wrap gap-3">
                     {role === "Superadmin" && (
                         <button
                             onClick={exportToExcel}
                             disabled={exporting}
-                            className="bg-green-500 text-white px-2 py-1 rounded hover:bg-green-600 flex items-center w-auto sm:px-4 sm:py-2 text-xs sm:text-base flex-shrink-0 disabled:opacity-60"
+                            className="flex-1 sm:flex-none justify-center bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600 flex items-center text-sm sm:text-base whitespace-nowrap disabled:opacity-60"
                         >
-                            <FaFileDownload className="mr-1" /> {exporting ? "Exporting..." : "Export"}
+                            <FaFileDownload className="mr-1.5" /> {exporting ? "Exporting..." : "Export"}
                         </button>
                     )}
-                    <Link to="/attendance-form" className="bg-blue-500 text-white px-2 py-1 rounded hover:bg-blue-600 flex items-center w-auto sm:px-4 sm:py-2 text-xs sm:text-base flex-shrink-0">
-                        <FaPlus className="mr-1" /> Add Attendance
+                    <Link to="/attendance-form" className="flex-1 sm:flex-none justify-center bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 flex items-center text-sm sm:text-base whitespace-nowrap">
+                        <FaPlus className="mr-1.5" /> Add Attendance
                     </Link>
                 </div>
             </div>
 
             {/* TABLE */}
-            <div className="overflow-x-auto bg-white shadow-md rounded-lg">
-                <table {...getTableProps()} className="w-full text-center min-w-[900px]">
+            <div className="bg-white shadow-md rounded-lg overflow-hidden">
+                <div className="overflow-x-auto">
+                    <table {...getTableProps()} className="w-full text-center min-w-[900px]">
                     <thead className="bg-[#2563eb] text-white border-b sticky top-0">
                         {headerGroups.map((headerGroup, hgIndex) => (
                             <tr key={hgIndex} {...headerGroup.getHeaderGroupProps()}>
@@ -502,11 +503,12 @@ const AttendanceTableContent = () => {
                                 );
                             })
                         )}
-                    </tbody>
-                </table>
+                        </tbody>
+                    </table>
+                </div>
 
                 {/* PAGINATION */}
-                <div className="flex justify-between items-center p-4 sticky bottom-0 bg-white shadow">
+                <div className="flex flex-wrap gap-2 justify-between items-center p-4 bg-white border-t border-gray-100">
                     <div className="flex items-center space-x-4">
                         <span className="text-gray-700">
                             Page {pageIndex + 1} of {Math.max(pageOptions.length, 1)} ({totalRecords} records)

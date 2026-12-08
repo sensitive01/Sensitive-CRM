@@ -336,26 +336,24 @@ const PayrollEmployee = () => {
   };
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow">
-      <div className="flex justify-between items-center mb-4 mt-24">
-        <h1 className="text-2xl font-semibold text-gray-800">
+    <div className="w-full max-w-full bg-white p-3 sm:p-6 rounded-lg shadow overflow-x-hidden">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4 mt-20 sm:mt-24">
+        <h1 className="text-xl sm:text-2xl font-semibold text-gray-800">
           Payroll Table - {displayMonthName}
         </h1>
-        <div className="flex items-center space-x-4">
+        <div className="flex flex-wrap items-center gap-3">
           <input
             type="month"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
-            className="px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="flex-1 sm:flex-none px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm sm:text-base"
           />
-          <div className="flex space-x-2">
-            <button
-              onClick={exportToExcel}
-              className="bg-green-500 text-white px-4 py-2 rounded"
-            >
-              Export Data
-            </button>
-          </div>
+          <button
+            onClick={exportToExcel}
+            className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded whitespace-nowrap text-sm sm:text-base"
+          >
+            Export Data
+          </button>
         </div>
       </div>
 

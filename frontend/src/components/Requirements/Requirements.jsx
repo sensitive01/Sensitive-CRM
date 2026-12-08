@@ -200,25 +200,25 @@ const handleDelete = async (row) => {
   const { globalFilter, pageIndex } = state;
 
   return (
-    <div className="p-6">
-      <h2 className="text-3xl font-bold text-center mb-6">
+    <div className="w-full max-w-full p-3 sm:p-6 overflow-x-hidden">
+      <h2 className="text-2xl sm:text-3xl font-bold text-center mt-20 sm:mt-24 mb-6">
         Requirements Details
       </h2>
 
-      <div className="flex justify-between mb-4">
-        <div className="relative">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4">
+        <div className="relative w-full sm:w-64">
           <input
             value={globalFilter || ""}
             onChange={(e) => setGlobalFilter(e.target.value)}
             placeholder="Search..."
-            className="border px-3 py-2 rounded pl-8"
+            className="border px-3 py-2 rounded pl-8 w-full"
           />
-          <FaFilter className="absolute left-2 top-3 text-gray-500" />
+          <FaFilter className="absolute left-2.5 top-3 text-gray-500" />
         </div>
 
         <button
           onClick={() => window.open("/requirements-form", "_blank")}
-          className="bg-blue-600 text-white px-5 py-2 rounded"
+          className="bg-blue-600 text-white px-5 py-2 rounded flex items-center justify-center whitespace-nowrap"
         >
           <FaPlus className="inline mr-2" />
           Add Requirement
@@ -228,8 +228,9 @@ const handleDelete = async (row) => {
       {submissions.length === 0 ? (
         <p className="text-center">No requirements found.</p>
       ) : (
-        <>
-          <table {...getTableProps()} className="w-full border">
+        <div className="bg-white shadow-md rounded-lg overflow-hidden">
+          <div className="overflow-x-auto">
+            <table {...getTableProps()} className="w-full border">
             <thead className="bg-blue-600 text-white">
               {headerGroups.map((hg) => (
                 <tr {...hg.getHeaderGroupProps()}>
@@ -255,10 +256,11 @@ const handleDelete = async (row) => {
                   </tr>
                 );
               })}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
 
-          <div className="flex justify-between mt-4">
+          <div className="flex flex-wrap gap-2 justify-between items-center p-4 border-t">
             <span>
               Page {pageIndex + 1} of {pageOptions.length}
             </span>
@@ -266,20 +268,20 @@ const handleDelete = async (row) => {
               <button
                 onClick={previousPage}
                 disabled={!canPreviousPage}
-                className="px-4 py-2 bg-gray-600 text-white mr-2 disabled:opacity-50"
+                className="px-4 py-2 bg-gray-600 text-white mr-2 disabled:opacity-50 rounded"
               >
                 Prev
               </button>
               <button
                 onClick={nextPage}
                 disabled={!canNextPage}
-                className="px-4 py-2 bg-gray-600 text-white disabled:opacity-50"
+                className="px-4 py-2 bg-gray-600 text-white disabled:opacity-50 rounded"
               >
                 Next
               </button>
             </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   );

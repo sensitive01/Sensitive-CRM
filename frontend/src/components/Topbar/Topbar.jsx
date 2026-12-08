@@ -469,18 +469,33 @@ const Topbar = () => {
           >
             <div
               ref={mobileMenuRef}
-              className="fixed inset-y-0 left-0 w-64 bg-blue-600 transform transition-transform duration-300 ease-in-out overflow-y-auto"
+              className="fixed inset-y-0 right-0 w-64 bg-white shadow-xl transform transition-transform duration-300 ease-in-out overflow-y-auto"
             >
-              <div className="flex flex-col h-full pt-20">
+              <div className="flex flex-col h-full pt-20 pb-6">
                 {menuItems.map((item) => renderMenuItem(item, true))}
-                <div className="mt-4 px-4">
-                  <div
-                    className="flex items-center px-4 py-3 text-gray-100 hover:bg-blue-700 cursor-pointer"
-                    onClick={toggleProfile}
+                <div className="mt-4 border-t border-slate-200 pt-2">
+                  <button
+                    type="button"
+                    className="flex items-center w-full px-4 py-3 text-slate-700 hover:bg-slate-100 text-left"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      toggleProfile();
+                    }}
                   >
                     <User className="mr-2 h-5 w-5" />
                     Profile
-                  </div>
+                  </button>
+                  <button
+                    type="button"
+                    className="flex items-center w-full px-4 py-3 text-red-600 hover:bg-red-50 text-left"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      handleLogout();
+                    }}
+                  >
+                    <LogOut className="mr-2 h-5 w-5" />
+                    Logout
+                  </button>
                 </div>
               </div>
             </div>

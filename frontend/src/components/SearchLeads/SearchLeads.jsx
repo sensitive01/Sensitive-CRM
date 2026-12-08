@@ -169,20 +169,20 @@ function SearchLeads() {
     <div className="container mx-auto p-6 mt-12">
       {!showResults ? (
         <>
-          <h2 className="text-4xl font-bold mb-6 text-center mt-20">
+          <h2 className="text-2xl sm:text-4xl font-bold mb-6 text-center mt-20 sm:mt-24">
             Location Search
           </h2>
           <form
             onSubmit={handleSubmit}
-            className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 rounded-lg bg-gray-50 shadow-lg border border-gray-300"
+            className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 p-4 sm:p-6 rounded-lg bg-gray-50 shadow-lg border border-gray-300"
           >
             {error && (
-              <div className="col-span-2 text-red-600 bg-red-50 p-3 rounded-lg">
+              <div className="col-span-full text-red-600 bg-red-50 p-3 rounded-lg">
                 {error}
               </div>
             )}
 
-            <div className="relative flex flex-col col-span-2 md:col-span-1">
+            <div className="relative flex flex-col col-span-full md:col-span-1">
               <label className="block text-sm font-medium pb-2">
                 Search Type:
               </label>
@@ -210,7 +210,7 @@ function SearchLeads() {
               )}
             </div>
 
-            <div className="flex flex-col">
+            <div className="flex flex-col min-w-0">
               <label className="block text-sm font-medium pb-2">
                 Latitude:
               </label>
@@ -220,12 +220,12 @@ function SearchLeads() {
                 value={searchData.latitude}
                 onChange={handleChange}
                 placeholder="e.g. 12.909694"
-                className="border border-gray-300 p-3 rounded-lg"
+                className="border border-gray-300 p-3 rounded-lg w-full"
                 required
               />
             </div>
 
-            <div className="flex flex-col">
+            <div className="flex flex-col min-w-0">
               <label className="block text-sm font-medium pb-2">
                 Longitude:
               </label>
@@ -235,22 +235,22 @@ function SearchLeads() {
                 value={searchData.longitude}
                 onChange={handleChange}
                 placeholder="e.g. 77.573394"
-                className="border border-gray-300 p-3 rounded-lg"
+                className="border border-gray-300 p-3 rounded-lg w-full"
                 required
               />
             </div>
 
-            <div className="flex items-end">
+            <div className="flex items-end col-span-full">
               <button
                 type="button"
                 onClick={handleFetchLocation}
-                className="bg-blue-500 hover:bg-blue-600 text-white font-medium py-3 px-4 rounded-lg transition-colors w-full"
+                className="bg-blue-500 hover:bg-blue-600 text-white font-medium py-3 px-6 rounded-lg transition-colors w-full whitespace-nowrap"
               >
                 Fetch My Location
               </button>
             </div>
 
-            <div className="col-span-2 flex flex-col">
+            <div className="col-span-full flex flex-col">
               <label className="block text-sm font-medium pb-2">
                 Radius: {searchData.radius} km
               </label>
@@ -271,7 +271,7 @@ function SearchLeads() {
               />
             </div>
 
-            <div className="col-span-2 text-center">
+            <div className="col-span-full text-center">
               <button
                 type="submit"
                 className="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-lg shadow-lg transition-colors"
@@ -282,9 +282,9 @@ function SearchLeads() {
           </form>
         </>
       ) : (
-        <div>
-          <div className="flex justify-between items-center mb-8">
-            <h2 className="text-3xl font-bold">Search Results</h2>
+        <div className="pt-12 sm:pt-16">
+          <div className="flex flex-wrap gap-3 justify-between items-center mb-6 sm:mb-8">
+            <h2 className="text-2xl sm:text-3xl font-bold">Search Results</h2>
             <button
               onClick={handleNewSearch}
               className="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded transition-colors"

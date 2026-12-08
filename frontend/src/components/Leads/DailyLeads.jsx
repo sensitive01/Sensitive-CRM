@@ -654,11 +654,11 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           </p>
         </div>
 
-        <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-100 p-1 self-start lg:self-auto shrink-0 gap-1">
+        <div className="grid grid-cols-2 sm:inline-flex w-full lg:w-auto rounded-lg border border-slate-200 bg-slate-100 p-1 shrink-0 gap-1">
           <button
             type="button"
             onClick={() => switchLeadView("daily")}
-            className={`px-3.5 py-2 rounded-md text-sm font-medium transition ${
+            className={`px-2.5 sm:px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition text-center ${
               isDailyTab
                 ? "bg-white text-blue-700 shadow-sm"
                 : "text-slate-600 hover:text-slate-800"
@@ -669,7 +669,7 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           <button
             type="button"
             onClick={() => switchLeadView("followup")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-sm font-medium transition ${
+            className={`inline-flex items-center justify-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition text-center ${
               isFollowUpTab
                 ? "bg-white text-amber-700 shadow-sm"
                 : "text-slate-600 hover:text-slate-800"
@@ -677,7 +677,7 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           >
             <span>Follow Ups ({summary.followUpCount || 0})</span>
             {(summary.dueTodayCount > 0 || summary.overdueCount > 0) && (
-              <span className="px-1.5 py-0.5 text-[11px] rounded-full bg-amber-100 text-amber-800 font-semibold">
+              <span className="px-1.5 py-0.5 text-[10px] sm:text-[11px] rounded-full bg-amber-100 text-amber-800 font-semibold">
                 {(summary.dueTodayCount || 0) + (summary.overdueCount || 0)} due
               </span>
             )}
@@ -685,18 +685,18 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           <button
             type="button"
             onClick={() => switchLeadView("converted")}
-            className={`px-3.5 py-2 rounded-md text-sm font-medium transition ${
+            className={`px-2.5 sm:px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition text-center ${
               isConvertedTab
                 ? "bg-white text-emerald-700 shadow-sm"
                 : "text-slate-600 hover:text-slate-800"
             }`}
           >
-            Converted Leads ({summary.convertedCount || 0})
+            Converted ({summary.convertedCount || 0})
           </button>
           <button
             type="button"
             onClick={() => switchLeadView("closed")}
-            className={`px-3.5 py-2 rounded-md text-sm font-medium transition ${
+            className={`px-2.5 sm:px-3.5 py-2 rounded-md text-xs sm:text-sm font-medium transition text-center ${
               isClosedTab
                 ? "bg-white text-rose-700 shadow-sm"
                 : "text-slate-600 hover:text-slate-800"
@@ -726,27 +726,27 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
       )}
 
       {/* Summary Cards (Click to Filter) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6">
         <button
           type="button"
           onClick={() => {
             setActiveTab((prev) => (prev === "DOMAIN" ? "ALL" : "DOMAIN"));
             setPage(1);
           }}
-          className={`text-left bg-white rounded-lg shadow-sm border p-4 flex items-center justify-between transition cursor-pointer hover:shadow-md ${
+          className={`text-left bg-white rounded-lg shadow-sm border p-3 sm:p-4 flex items-center justify-between gap-2 transition cursor-pointer hover:shadow-md ${
             activeTab === "DOMAIN" ? "ring-2 ring-blue-500 border-blue-500 bg-blue-50/30" : ""
           }`}
         >
-          <div>
-            <p className="text-xs uppercase text-slate-500 font-medium">
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs uppercase text-slate-500 font-medium">
               Domain Leads {activeTab === "DOMAIN" && <span className="text-blue-600">(Active)</span>}
             </p>
-            <p className="text-2xl font-bold text-slate-800 mt-1">
+            <p className="text-xl sm:text-2xl font-bold text-slate-800 mt-1">
               {summary.domainCount || 0}
             </p>
           </div>
-          <div className="h-11 w-11 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center">
-            <Globe className="h-5 w-5" />
+          <div className="shrink-0 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center">
+            <Globe className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
         </button>
 
@@ -756,20 +756,20 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
             setActiveTab((prev) => (prev === "MCA" ? "ALL" : "MCA"));
             setPage(1);
           }}
-          className={`text-left bg-white rounded-lg shadow-sm border p-4 flex items-center justify-between transition cursor-pointer hover:shadow-md ${
+          className={`text-left bg-white rounded-lg shadow-sm border p-3 sm:p-4 flex items-center justify-between gap-2 transition cursor-pointer hover:shadow-md ${
             activeTab === "MCA" ? "ring-2 ring-purple-500 border-purple-500 bg-purple-50/30" : ""
           }`}
         >
-          <div>
-            <p className="text-xs uppercase text-slate-500 font-medium">
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs uppercase text-slate-500 font-medium">
               MCA Companies {activeTab === "MCA" && <span className="text-purple-600">(Active)</span>}
             </p>
-            <p className="text-2xl font-bold text-slate-800 mt-1">
+            <p className="text-xl sm:text-2xl font-bold text-slate-800 mt-1">
               {summary.mcaCount || 0}
             </p>
           </div>
-          <div className="h-11 w-11 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center">
-            <Building2 className="h-5 w-5" />
+          <div className="shrink-0 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center">
+            <Building2 className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
         </button>
 
@@ -779,20 +779,20 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
             setActiveTab((prev) => (prev === "GST" ? "ALL" : "GST"));
             setPage(1);
           }}
-          className={`text-left bg-white rounded-lg shadow-sm border p-4 flex items-center justify-between transition cursor-pointer hover:shadow-md ${
+          className={`text-left bg-white rounded-lg shadow-sm border p-3 sm:p-4 flex items-center justify-between gap-2 transition cursor-pointer hover:shadow-md ${
             activeTab === "GST" ? "ring-2 ring-emerald-500 border-emerald-500 bg-emerald-50/30" : ""
           }`}
         >
-          <div>
-            <p className="text-xs uppercase text-slate-500 font-medium">
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs uppercase text-slate-500 font-medium">
               GST Businesses {activeTab === "GST" && <span className="text-emerald-600">(Active)</span>}
             </p>
-            <p className="text-2xl font-bold text-slate-800 mt-1">
+            <p className="text-xl sm:text-2xl font-bold text-slate-800 mt-1">
               {summary.gstCount || 0}
             </p>
           </div>
-          <div className="h-11 w-11 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
-            <FileSpreadsheet className="h-5 w-5" />
+          <div className="shrink-0 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+            <FileSpreadsheet className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
         </button>
 
@@ -802,25 +802,25 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
             setHasPhoneOnly((prev) => !prev);
             setPage(1);
           }}
-          className={`text-left bg-white rounded-lg shadow-sm border p-4 flex items-center justify-between transition cursor-pointer hover:shadow-md ${
+          className={`text-left bg-white rounded-lg shadow-sm border p-3 sm:p-4 flex items-center justify-between gap-2 transition cursor-pointer hover:shadow-md ${
             hasPhoneOnly ? "ring-2 ring-amber-500 border-amber-500 bg-amber-50/30" : ""
           }`}
         >
-          <div>
-            <p className="text-xs uppercase text-slate-500 font-medium">
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs uppercase text-slate-500 font-medium">
               With Phone {hasPhoneOnly && <span className="text-amber-600">(Active)</span>}
             </p>
-            <p className="text-2xl font-bold text-slate-800 mt-1">
+            <p className="text-xl sm:text-2xl font-bold text-slate-800 mt-1">
               {summary.withPhoneCount || 0}
-              {isDailyTab && (
-                <span className="text-xs font-normal text-slate-500 ml-2">
-                  ({summary.followUpCount || 0} follow-up · {summary.convertedCount || 0} converted)
-                </span>
-              )}
             </p>
+            {isDailyTab && (
+              <p className="text-[10px] sm:text-xs font-normal text-slate-500 mt-0.5 leading-tight">
+                {summary.followUpCount || 0} follow-up · {summary.convertedCount || 0} converted
+              </p>
+            )}
           </div>
-          <div className="h-11 w-11 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">
-            <Phone className="h-5 w-5" />
+          <div className="shrink-0 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">
+            <Phone className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
         </button>
       </div>
@@ -1017,9 +1017,9 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
       </div>
 
       {/* Search & Filters */}
-      <div className="bg-white rounded-t-lg border border-b-0 p-4 flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="relative w-56">
+      <div className="bg-white rounded-t-lg border border-b-0 p-3 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap w-full xl:w-auto">
+          <div className="relative w-full sm:w-72">
             <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"
@@ -1045,14 +1045,14 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 border border-slate-200 rounded-md px-2 py-1 bg-slate-50/70">
+        <div className="w-full xl:w-auto flex flex-col sm:flex-row sm:items-center gap-2 border border-slate-200 rounded-md p-2 sm:px-2 sm:py-1 bg-slate-50/70">
           <select
             value={dateField}
             onChange={(e) => {
               setDateField(e.target.value);
               setPage(1);
             }}
-            className="border border-slate-300 rounded px-2 py-1 text-xs bg-white text-slate-700"
+            className="border border-slate-300 rounded px-2 py-1.5 sm:py-1 text-xs bg-white text-slate-700 w-full sm:w-auto"
             title="Date field to filter"
           >
             <option value="fetchedDate">Sync Date</option>
@@ -1062,32 +1062,34 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
             )}
             {isConvertedTab && <option value="convertedAt">Converted Date</option>}
           </select>
-          <span className="text-xs text-slate-500">From</span>
-          <input
-            type="date"
-            value={startDate}
-            max={endDate || undefined}
-            onChange={(e) => {
-              setStartDate(e.target.value);
-              setTodayOnly(false);
-              setPage(1);
-            }}
-            className="border border-slate-300 rounded px-2 py-1 text-xs bg-white"
-            aria-label="From date"
-          />
-          <span className="text-xs text-slate-500">To</span>
-          <input
-            type="date"
-            value={endDate}
-            min={startDate || undefined}
-            onChange={(e) => {
-              setEndDate(e.target.value);
-              setTodayOnly(false);
-              setPage(1);
-            }}
-            className="border border-slate-300 rounded px-2 py-1 text-xs bg-white"
-            aria-label="To date"
-          />
+          <div className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-1.5 w-full sm:w-auto">
+            <span className="text-xs text-slate-500">From</span>
+            <input
+              type="date"
+              value={startDate}
+              max={endDate || undefined}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setTodayOnly(false);
+                setPage(1);
+              }}
+              className="border border-slate-300 rounded px-1.5 sm:px-2 py-1 text-xs bg-white w-full min-w-0"
+              aria-label="From date"
+            />
+            <span className="text-xs text-slate-500">To</span>
+            <input
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setTodayOnly(false);
+                setPage(1);
+              }}
+              className="border border-slate-300 rounded px-1.5 sm:px-2 py-1 text-xs bg-white w-full min-w-0"
+              aria-label="To date"
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

@@ -381,27 +381,27 @@ const EmployeeTable = () => {
     return <div className="text-center mt-20 text-red-500">Error: {error}</div>;
 
   return (
-    <div className="mx-auto p-4">
-      <h2 className="text-4xl font-bold mb-10 text-center mt-20">
+    <div className="w-full max-w-full mx-auto p-3 sm:p-4 overflow-x-hidden">
+      <h2 className="text-2xl sm:text-4xl font-bold mb-6 sm:mb-10 text-center mt-20 sm:mt-24">
         Employee Details
       </h2>
 
       {/* Filters */}
-      <div className="flex justify-between items-center mb-4">
-        <div className="relative">
+      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-4 mb-4">
+        <div className="relative w-full lg:w-64">
           <input
             type="text"
             value={globalFilter || ""}
             onChange={(e) => setGlobalFilter(e.target.value)}
             placeholder="Search records..."
-            className="border border-blue-500 p-2 rounded w-64 pl-8"
+            className="border border-blue-500 p-2 rounded w-full pl-8"
           />
-          <FaFilter className="absolute left-2 top-3 text-blue-500" />
+          <FaFilter className="absolute left-2.5 top-3 text-blue-500" />
         </div>
 
-        <div className="flex space-x-4 items-center -mt-6">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 items-end">
           <div>
-            <label htmlFor="startDate" className="block">
+            <label htmlFor="startDate" className="block text-sm mb-1">
               Start Date
             </label>
             <input
@@ -409,11 +409,11 @@ const EmployeeTable = () => {
               id="startDate"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="border border-blue-500 p-2 rounded w-32"
+              className="border border-blue-500 p-2 rounded w-full sm:w-36"
             />
           </div>
           <div>
-            <label htmlFor="endDate" className="block">
+            <label htmlFor="endDate" className="block text-sm mb-1">
               End Date
             </label>
             <input
@@ -421,35 +421,35 @@ const EmployeeTable = () => {
               id="endDate"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="border border-blue-500 p-2 rounded w-32"
+              className="border border-blue-500 p-2 rounded w-full sm:w-36"
             />
           </div>
           <button
             onClick={applyDateFilter}
-            className="bg-blue-500 hover:bg-blue-600 transition text-white px-6 py-2 rounded h-10 w-auto text-sm mt-6"
+            className="bg-blue-500 hover:bg-blue-600 transition text-white px-4 sm:px-6 py-2 rounded h-10 text-sm whitespace-nowrap"
           >
             Apply Filter
           </button>
           {isFilterApplied && (
             <button
               onClick={clearFilter}
-              className="bg-gray-500 hover:bg-gray-600 transition text-white px-6 py-2 rounded h-10 w-auto text-sm mt-6"
+              className="bg-gray-500 hover:bg-gray-600 transition text-white px-4 sm:px-6 py-2 rounded h-10 text-sm whitespace-nowrap"
             >
               Clear Filter
             </button>
           )}
         </div>
 
-        <div className="flex space-x-4">
+        <div className="flex flex-wrap gap-3">
           <button
             onClick={exportToExcel}
-            className="bg-green-500 text-white px-6 py-2 rounded flex items-center hover:bg-green-600"
+            className="flex-1 sm:flex-none justify-center bg-green-500 text-white px-4 sm:px-6 py-2 rounded flex items-center hover:bg-green-600 text-sm sm:text-base whitespace-nowrap"
           >
             <FaFileDownload className="mr-2" /> Export Data
           </button>
           <Link
             to="/employee-form"
-            className="bg-blue-500 text-white px-6 py-2 rounded flex items-center hover:bg-blue-600"
+            className="flex-1 sm:flex-none justify-center bg-blue-500 text-white px-4 sm:px-6 py-2 rounded flex items-center hover:bg-blue-600 text-sm sm:text-base whitespace-nowrap"
           >
             <FaPlus className="mr-2" /> Add Employee
           </Link>
@@ -457,8 +457,9 @@ const EmployeeTable = () => {
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto bg-white shadow-lg rounded-lg border">
-        <table {...getTableProps()} className="w-full table-auto">
+      <div className="bg-white shadow-lg rounded-lg border overflow-hidden">
+        <div className="overflow-x-auto">
+          <table {...getTableProps()} className="w-full table-auto">
           <thead className="bg-[#2563eb] text-white border-b">
             {headerGroups.map((headerGroup) => (
               <tr {...headerGroup.getHeaderGroupProps()}>
@@ -502,11 +503,12 @@ const EmployeeTable = () => {
                 </tr>
               );
             })}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
 
         {/* Pagination */}
-        <div className="flex justify-between items-center p-4">
+        <div className="flex flex-wrap gap-2 justify-between items-center p-4 border-t border-gray-100">
           <div>
             Page{" "}
             <strong>

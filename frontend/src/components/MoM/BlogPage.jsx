@@ -146,19 +146,19 @@ const getTimeRange = (start, end) => {
   /* ================= RENDER ================= */
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-blue-50 to-indigo-100 px-6 py-10 mt-24">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-gradient-to-br from-slate-100 via-blue-50 to-indigo-100 px-4 sm:px-6 py-6 sm:py-10 mt-20 sm:mt-24">
 
       {/* HEADER */}
-      <div className="flex justify-between items-center mb-10">
-        <h1 className="text-4xl font-bold text-indigo-800 flex items-center gap-3">
-          <NotebookText size={32} />
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6 sm:mb-10">
+        <h1 className="text-2xl sm:text-4xl font-bold text-indigo-800 flex items-center gap-2.5 sm:gap-3">
+          <NotebookText className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
           Meeting Minutes
         </h1>
 
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-3">
           <button
             onClick={() => navigate("/mom")}
-            className="flex items-center gap-2 px-5 py-2 bg-green-600 text-white rounded-lg shadow hover:bg-green-700"
+            className="flex-1 sm:flex-none justify-center flex items-center gap-2 px-4 sm:px-5 py-2 bg-green-600 text-white rounded-lg shadow hover:bg-green-700 text-sm sm:text-base whitespace-nowrap"
           >
             <Plus size={16} /> Add MoM
           </button>
@@ -166,7 +166,7 @@ const getTimeRange = (start, end) => {
           {role === "Superadmin" && (
             <button
               onClick={handleExport}
-              className="flex items-center gap-2 px-5 py-2 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700"
+              className="flex-1 sm:flex-none justify-center flex items-center gap-2 px-4 sm:px-5 py-2 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700 text-sm sm:text-base whitespace-nowrap"
             >
               <Download size={16} /> Export
             </button>

@@ -233,77 +233,78 @@ const PaymentTable = () => {
     if (error) return <div>{error}</div>;
 
     return (
-        <div className=" mx-auto p-4 mt-6">
-            <h2 className="text-4xl font-bold mb-10 text-center mt-24">
+        <div className="w-full max-w-full mx-auto p-3 sm:p-4 mt-4 sm:mt-6 overflow-x-hidden">
+            <h2 className="text-2xl sm:text-4xl font-bold mb-6 sm:mb-10 text-center mt-20 sm:mt-24">
              Payments Details
             </h2>
-            <div className="mt-12">
-                <div className="flex justify-between items-center mb-6">
-                    <div className="relative">
+            <div className="mt-6 sm:mt-12">
+                <div className="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-4 mb-6">
+                    <div className="relative w-full lg:w-64">
                         <input
                             type="text"
                             value={globalFilter || ''}
                             onChange={(e) => setGlobalFilter(e.target.value)}
                             placeholder="Search records..."
-                            className="border border-blue-500 p-2 rounded w-64 pl-8"
+                            className="border border-blue-500 p-2 rounded w-full pl-8"
                         />
-                        <FaFilter className="absolute left-2 top-3 text-blue-500" />
+                        <FaFilter className="absolute left-2.5 top-3 text-blue-500" />
                     </div>
 
-                    <div className="flex space-x-4 items-center -mt-6">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 items-end">
                         <div>
-                            <label htmlFor="startDate" className="block">Start Date</label>
+                            <label htmlFor="startDate" className="block text-sm mb-1">Start Date</label>
                             <input
                                 type="date"
                                 id="startDate"
                                 value={startDate}
                                 onChange={(e) => setStartDate(e.target.value)}
-                                className="border border-blue-500 p-2 rounded w-32"
+                                className="border border-blue-500 p-2 rounded w-full sm:w-36"
                             />
                         </div>
                         <div>
-                            <label htmlFor="endDate" className="block">End Date</label>
+                            <label htmlFor="endDate" className="block text-sm mb-1">End Date</label>
                             <input
                                 type="date"
                                 id="endDate"
                                 value={endDate}
                                 onChange={(e) => setEndDate(e.target.value)}
-                                className="border border-blue-500 p-2 rounded w-32"
+                                className="border border-blue-500 p-2 rounded w-full sm:w-36"
                             />
                         </div>
                         <button
                             onClick={applyDateFilter}
-                            className="bg-blue-500 text-white px-6 py-2 rounded h-10 w-auto text-sm mt-6"
+                            className="bg-blue-500 text-white px-4 sm:px-6 py-2 rounded h-10 text-sm whitespace-nowrap"
                         >
                             Apply Filter
                         </button>
                         {(isFilterApplied || globalFilter) && (
                             <button
                                 onClick={clearFilter}
-                                className="bg-gray-500 text-white px-6 py-2 rounded h-10 w-auto text-sm mt-6 ml-4"
+                                className="bg-gray-500 text-white px-4 sm:px-6 py-2 rounded h-10 text-sm whitespace-nowrap"
                             >
                                 Clear Filter
                             </button>
                         )}
                     </div>
-                    <div className="flex space-x-4">
+                    <div className="flex flex-wrap gap-3">
                         <button
                             onClick={() => navigate('/payments-form')}
-                            className="bg-blue-500 text-white px-6 py-2 rounded flex items-center hover:bg-blue-600"
+                            className="flex-1 sm:flex-none justify-center bg-blue-500 text-white px-4 sm:px-6 py-2 rounded flex items-center hover:bg-blue-600 text-sm sm:text-base whitespace-nowrap"
                         >
                             Add Payment
                         </button>
-                        <button onClick={downloadExcel} className="bg-green-500 text-white px-6 py-2 rounded flex items-center hover:bg-green-600">
+                        <button onClick={downloadExcel} className="flex-1 sm:flex-none justify-center bg-green-500 text-white px-4 sm:px-6 py-2 rounded flex items-center hover:bg-green-600 text-sm sm:text-base whitespace-nowrap">
                             <FaFileDownload className="mr-2" /> Export Data
                         </button>
                     </div>
                 </div>
-                <div className="overflow-x-auto bg-white shadow-md rounded-lg">
+                <div className="bg-white shadow-md rounded-lg overflow-hidden">
   {payments.length === 0 ? (
     <p className="text-center p-4">No payment records found.</p>
   ) : (
     <>
-      <table {...getTableProps()} className="w-full table-auto text-center">
+      <div className="overflow-x-auto">
+        <table {...getTableProps()} className="w-full table-auto text-center">
         <thead className="bg-[#2563eb] text-white border-b">
           {headerGroups.map(headerGroup => (
             <tr {...headerGroup.getHeaderGroupProps()}>
@@ -344,10 +345,11 @@ const PaymentTable = () => {
             );
           })}
         </tbody>
-      </table>
+        </table>
+      </div>
 
       {/* Pagination */}
-      <div className="flex justify-between items-center p-4">
+      <div className="flex flex-wrap gap-2 justify-between items-center p-4 border-t border-gray-100">
         <div>
           <span>
             Page <strong>{pageIndex + 1} of {pageOptions.length}</strong>
@@ -375,7 +377,7 @@ const PaymentTable = () => {
 </div>
 
                {isModalOpen && (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm p-4">
     
     <div className="bg-white rounded-2xl shadow-2xl w-full sm:w-2/3 md:w-1/2 lg:w-1/3 max-h-[520px] overflow-auto flex flex-col">
 
