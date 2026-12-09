@@ -144,7 +144,7 @@ const getDailyFeeds = async (req, res) => {
 
     if (exportAll === "true") {
       const items = await DailyFeedLead.find(query)
-        .sort({ createdAt: -1 })
+        .sort({ registrationDate: -1, createdAt: -1 })
         .limit(10000)
         .lean();
       return res.status(200).json({ items, totalFiltered: items.length });
@@ -168,7 +168,7 @@ const getDailyFeeds = async (req, res) => {
 
     const [items, totalFiltered, summaryAgg] = await Promise.all([
       DailyFeedLead.find(query)
-        .sort({ createdAt: -1 })
+        .sort({ registrationDate: -1, createdAt: -1 })
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum)
         .lean(),

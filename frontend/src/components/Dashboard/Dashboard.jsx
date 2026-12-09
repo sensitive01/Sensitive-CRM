@@ -137,7 +137,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8 mt-24 sm:mt-28 lg:mt-32 px-4 sm:px-8 lg:px-16 xl:px-28 pb-8">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 lg:gap-8 mt-24 sm:mt-28 lg:mt-32 px-3 sm:px-8 lg:px-16 xl:px-28 pb-8">
       {cardsData
         .filter(card => card.visible !== false)
         .map((card, index) => (
@@ -170,20 +170,20 @@ const Card = ({ title, value, loading, error, iconColor, icon }) => {
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-md sm:shadow-xl p-5 sm:p-6 lg:p-8 border border-slate-100">
-      <div className="flex items-center justify-between gap-3">
+    <div className="bg-white rounded-xl shadow-md sm:shadow-xl min-h-[116px] sm:min-h-0 flex flex-col justify-center py-5 px-3.5 sm:p-6 lg:p-8 border border-slate-100">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm sm:text-base font-medium text-gray-700">{title}</h3>
+          <h3 className="text-xs sm:text-base font-medium text-gray-700 leading-tight">{title}</h3>
           {loading ? (
-            <p className="text-lg sm:text-2xl mt-2 sm:mt-4 text-gray-500">Loading...</p>
+            <p className="text-sm sm:text-2xl mt-1.5 sm:mt-4 text-gray-500">Loading...</p>
           ) : error ? (
-            <p className="text-sm sm:text-base text-red-500 mt-2 sm:mt-4">{error}</p>
+            <p className="text-xs sm:text-base text-red-500 mt-1.5 sm:mt-4">{error}</p>
           ) : (
-            <p className="text-2xl font-bold mt-2 sm:mt-4 text-gray-900">{value}</p>
+            <p className="text-xl sm:text-2xl font-bold mt-1.5 sm:mt-4 text-gray-900">{value}</p>
           )}
         </div>
         <div
-          className={`shrink-0 p-3.5 sm:p-5 ${
+          className={`shrink-0 p-2.5 sm:p-5 [&>svg]:h-5 [&>svg]:w-5 sm:[&>svg]:h-10 sm:[&>svg]:w-10 ${
             colorMap[iconColor]
           } rounded-full shadow-lg transition-all duration-300 hover:scale-110 sm:hover:scale-125 hover:-translate-y-1 hover:rotate-[360deg]`}
         >

@@ -580,6 +580,16 @@ function shuffleArray(arr) {
   return copy;
 }
 
+function isWithinRecentDays(dateStr, maxAgeDays = 2) {
+  if (!dateStr) return true;
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return true;
+  const cutoff = new Date();
+  cutoff.setUTCHours(0, 0, 0, 0);
+  cutoff.setUTCDate(cutoff.getUTCDate() - maxAgeDays);
+  return parsed >= cutoff;
+}
+
 async function syncDomains({ limit = 20, tld = ".in", enrichPhones = true } = {}) {
   const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 60);
   const tldFilter = (tld || ".in").trim().toLowerCase();
@@ -635,6 +645,7 @@ async function syncDomains({ limit = 20, tld = ".in", enrichPhones = true } = {}
   ).slice(0, safeLimit);
 
   let inserted = 0;
+  let skippedOld = 0;
   let phonesFound = 0;
   let googleCalls = 0;
 
@@ -644,6 +655,10 @@ async function syncDomains({ limit = 20, tld = ".in", enrichPhones = true } = {}
     const enrichedBatch = await Promise.all(
       batch.map(async (domain) => {
         const rdap = await lookupDomainRDAP(domain);
+        if (rdap.registrationDate && !isWithinRecentDays(rdap.registrationDate, 4)) {
+          skippedOld++;
+          return null;
+        }
         let phoneInfo = {
           phone: rdap.registrantPhone || "",
           phoneSource: rdap.registrantPhone ? "RDAP (Registrant)" : "",
@@ -720,6 +735,7 @@ async function syncDomains({ limit = 20, tld = ".in", enrichPhones = true } = {}
     );
 
     for (const doc of enrichedBatch) {
+      if (!doc) continue;
       await DailyFeedLead.updateOne(
         { uniqueKey: doc.uniqueKey },
         { $setOnInsert: doc },
@@ -737,6 +753,7 @@ async function syncDomains({ limit = 20, tld = ".in", enrichPhones = true } = {}
     provider: providerLabel,
     availableInFeed: filteredDomains.length,
     inserted,
+    skippedOld,
     phonesFound,
   };
 }
