@@ -6,17 +6,13 @@ const getLoginLogs = async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 25, 1), 100);
     const search = String(req.query.search || "").trim();
     const status = String(req.query.status || "ALL").trim();
-    const loginMethod = String(req.query.loginMethod || "ALL").trim();
 
-    const query = {};
+    const query = { loginMethod: "Google" };
     if (status && status !== "ALL") {
       query.status =
         status === "FAILED_OR_INACTIVE"
           ? { $in: ["Failed", "Inactive"] }
           : status;
-    }
-    if (loginMethod && loginMethod !== "ALL") {
-      query.loginMethod = loginMethod;
     }
     if (search) {
       const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
@@ -38,6 +34,7 @@ const getLoginLogs = async (req, res) => {
         .lean(),
       LoginLog.countDocuments(query),
       LoginLog.aggregate([
+        { $match: { loginMethod: "Google" } },
         {
           $group: {
             _id: "$status",

@@ -81,7 +81,6 @@ export default function LoginLogs() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
-  const [loginMethod, setLoginMethod] = useState("ALL");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [totalPages, setTotalPages] = useState(1);
@@ -94,7 +93,6 @@ export default function LoginLogs() {
         limit,
         search,
         status,
-        loginMethod,
       });
       if (res.status === 200) {
         setLogs(res.data.logs || []);
@@ -114,7 +112,7 @@ export default function LoginLogs() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, search, status, loginMethod]);
+  }, [page, limit, search, status]);
 
   useEffect(() => {
     fetchLogs();
@@ -139,7 +137,7 @@ export default function LoginLogs() {
             Login Activity &amp; Attempts
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            All Google &amp; Email OTP login attempts with location, device, browser, and OS details
+            All Google login attempts with location, device, browser, and OS details
           </p>
         </div>
         <button
@@ -227,7 +225,7 @@ export default function LoginLogs() {
           />
         </div>
 
-        <div className="grid grid-cols-2 sm:flex gap-2.5">
+        <div className="flex">
           <select
             value={status}
             onChange={(e) => {
@@ -242,19 +240,6 @@ export default function LoginLogs() {
             <option value="FAILED_OR_INACTIVE">Failed / Inactive</option>
             <option value="Inactive">Inactive</option>
             <option value="Failed">Failed</option>
-          </select>
-
-          <select
-            value={loginMethod}
-            onChange={(e) => {
-              setLoginMethod(e.target.value);
-              setPage(1);
-            }}
-            className="border border-slate-300 rounded-md px-3 py-1.5 text-sm bg-white"
-          >
-            <option value="ALL">All Methods</option>
-            <option value="Google">Google</option>
-            <option value="Email OTP">Email OTP</option>
           </select>
         </div>
       </div>

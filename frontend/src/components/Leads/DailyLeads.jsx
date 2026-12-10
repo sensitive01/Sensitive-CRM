@@ -20,6 +20,7 @@ import {
   MessageSquarePlus,
   CalendarClock,
   History,
+  ArrowRightCircle,
 } from "lucide-react";
 
 const BASE_URL = import.meta.env.VITE_BASE_URL;
@@ -117,6 +118,18 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
   const [bannerMessage, setBannerMessage] = useState(null);
 
   // Filters
+  const [showDailyResults, setShowDailyResults] = useState(false);
+  const [selectedFormType, setSelectedFormType] = useState("DOMAIN");
+  const [formDateField, setFormDateField] = useState("fetchedDate");
+  const [formStartDate, setFormStartDate] = useState("");
+  const [formEndDate, setFormEndDate] = useState("");
+  const [formExtension, setFormExtension] = useState("all");
+  const [formState, setFormState] = useState("");
+  const [formCity, setFormCity] = useState("");
+  const [extensionFilter, setExtensionFilter] = useState("");
+  const [countryFilter, setCountryFilter] = useState("");
+  const [stateFilter, setStateFilter] = useState("");
+  const [cityFilter, setCityFilter] = useState("");
   const [activeTab, setActiveTab] = useState("ALL");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -170,6 +183,11 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
   const fetchAbortRef = useRef(null);
 
   const fetchFeeds = useCallback(async () => {
+    if (isDailyTab && !showDailyResults) {
+      setLoading(false);
+      setFetching(false);
+      return;
+    }
     if (fetchAbortRef.current) {
       fetchAbortRef.current.abort();
     }
@@ -187,6 +205,10 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           startDate: todayOnly ? "" : startDate,
           endDate: todayOnly ? "" : endDate,
           dateField,
+          extension: extensionFilter,
+          country: countryFilter,
+          state: stateFilter,
+          city: cityFilter,
           leadView,
           followUpDue: isFollowUpTab ? followUpDue : "ALL",
           crmStatus: isConvertedTab ? "Converted" : crmStatusFilter,
@@ -217,14 +239,95 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
         setFetching(false);
       }
     }
-  }, [activeTab, debouncedSearch, hasPhoneOnly, todayOnly, startDate, endDate, dateField, crmStatusFilter, leadView, followUpDue, isFollowUpTab, isConvertedTab, page, pageSize, mcaStateLoaded]);
+  }, [activeTab, debouncedSearch, hasPhoneOnly, todayOnly, startDate, endDate, dateField, extensionFilter, countryFilter, stateFilter, cityFilter, crmStatusFilter, leadView, followUpDue, isFollowUpTab, isConvertedTab, isDailyTab, showDailyResults, page, pageSize, mcaStateLoaded]);
+
+  const applyFormAndShow = () => {
+    setActiveTab(selectedFormType);
+    setSyncSource(selectedFormType);
+    setDateField(formDateField);
+    setStartDate(formStartDate);
+    setEndDate(formEndDate);
+    if (formStartDate || formEndDate) {
+      setTodayOnly(false);
+    }
+
+    if (selectedFormType === "DOMAIN") {
+      setTldFilter(formExtension);
+      setExtensionFilter(formExtension === "all" ? "" : formExtension);
+      setCountryFilter("");
+      setStateFilter(formState.trim());
+      setCityFilter(formCity.trim());
+    } else if (selectedFormType === "MCA") {
+      setExtensionFilter("");
+      setCountryFilter("");
+      setStateFilter(formState === "ALL" ? "" : formState.trim());
+      setCityFilter("");
+    } else {
+      setExtensionFilter("");
+      setCountryFilter("");
+      setStateFilter(formState === "ALL" ? "" : formState.trim());
+      setCityFilter("");
+    }
+    setPage(1);
+    setShowDailyResults(true);
+  };
+
+  const handleSyncFromForm = async () => {
+    applyFormAndShow();
+    try {
+      setSyncing(true);
+      setBannerMessage(null);
+      const res = await axios.post(`${BASE_URL}/api/daily-feeds/sync`, {
+        source: selectedFormType,
+        limit: syncLimit,
+        tld: selectedFormType === "DOMAIN" ? formExtension : tldFilter,
+        mcaState: selectedFormType === "MCA" ? (formState || "ALL") : mcaState,
+        enrichPhones: true,
+      });
+      const results = res.data?.report?.results || {};
+      const parts = [];
+      if (results.domain) {
+        parts.push(
+          results.domain.status === "ok"
+            ? `Domains: +${results.domain.inserted} new (${results.domain.phonesFound} with phone)`
+            : `Domains: ${results.domain.message}`
+        );
+      }
+      if (results.mca) {
+        const stateTag = results.mca.state ? ` (${results.mca.state})` : "";
+        parts.push(
+          results.mca.status === "ok"
+            ? `MCA${stateTag}: +${results.mca.inserted} new`
+            : `MCA: ${results.mca.message}`
+        );
+      }
+      if (results.gst) {
+        parts.push(
+          results.gst.status === "ok"
+            ? `GST: +${results.gst.inserted} new`
+            : `GST: ${results.gst.message}`
+        );
+      }
+      setBannerMessage({
+        type: "success",
+        text: parts.join(" | ") || "Sync finished.",
+      });
+    } catch (err) {
+      setBannerMessage({
+        type: "error",
+        text: err.response?.data?.message || "Sync failed.",
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const switchLeadView = (nextView) => {
     if (nextView === leadView) return;
     setItems([]);
     setLogsModalLead(null);
     setLeadView(nextView);
-    setActiveTab("ALL");
+    setActiveTab(showDailyResults ? selectedFormType : "ALL");
     setCrmStatusFilter("ALL");
     setFollowUpDue("ALL");
     setHasPhoneOnly(false);
@@ -631,7 +734,34 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
 
   return (
     <div className="w-full px-4 sm:px-6 pb-12 pt-24">
-      {/* Page Title & 4 Pipeline Tabs */}
+      {showDailyResults && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 bg-blue-50/70 border border-blue-200 rounded-lg px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-700">
+            <span className="font-semibold text-blue-800">Showing: {activeTab}</span>
+            {extensionFilter && <span className="bg-white border px-2 py-0.5 rounded">Ext: {extensionFilter}</span>}
+            {stateFilter && <span className="bg-white border px-2 py-0.5 rounded">State: {stateFilter}</span>}
+            {cityFilter && <span className="bg-white border px-2 py-0.5 rounded">City: {cityFilter}</span>}
+            {(startDate || endDate) && (
+              <span className="bg-white border px-2 py-0.5 rounded">
+                {dateField === "registrationDate" ? "Reg Date" : "Sync Date"}: {startDate || "..."} to {endDate || "..."}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setLeadView("daily");
+              setShowDailyResults(false);
+            }}
+            className="text-xs sm:text-sm font-semibold text-blue-700 hover:text-blue-900 underline"
+          >
+            ← Change Filters
+          </button>
+        </div>
+      )}
+
+      {/* Page Title & 4 Pipeline Tabs (hidden on initial Type selector form) */}
+      {(!isDailyTab || showDailyResults) && (
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
         <div>
           <h1 className="text-3xl font-bold text-slate-800">
@@ -706,6 +836,7 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           </button>
         </div>
       </div>
+      )}
 
       {/* Notification Banner */}
       {bannerMessage && (
@@ -726,12 +857,16 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
       )}
 
       {/* Summary Cards (Click to Filter) */}
+      {(!isDailyTab || showDailyResults) && (
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6">
+        {(activeTab === "ALL" || activeTab === "DOMAIN") && (
         <button
           type="button"
           onClick={() => {
-            setActiveTab((prev) => (prev === "DOMAIN" ? "ALL" : "DOMAIN"));
-            setPage(1);
+            if (!showDailyResults) {
+              setActiveTab((prev) => (prev === "DOMAIN" ? "ALL" : "DOMAIN"));
+              setPage(1);
+            }
           }}
           className={`text-left bg-white rounded-lg shadow-sm border p-3 sm:p-4 flex items-center justify-between gap-2 transition cursor-pointer hover:shadow-md ${
             activeTab === "DOMAIN" ? "ring-2 ring-blue-500 border-blue-500 bg-blue-50/30" : ""
@@ -749,12 +884,16 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
             <Globe className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
         </button>
+        )}
 
+        {(activeTab === "ALL" || activeTab === "MCA") && (
         <button
           type="button"
           onClick={() => {
-            setActiveTab((prev) => (prev === "MCA" ? "ALL" : "MCA"));
-            setPage(1);
+            if (!showDailyResults) {
+              setActiveTab((prev) => (prev === "MCA" ? "ALL" : "MCA"));
+              setPage(1);
+            }
           }}
           className={`text-left bg-white rounded-lg shadow-sm border p-3 sm:p-4 flex items-center justify-between gap-2 transition cursor-pointer hover:shadow-md ${
             activeTab === "MCA" ? "ring-2 ring-purple-500 border-purple-500 bg-purple-50/30" : ""
@@ -772,12 +911,16 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
             <Building2 className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
         </button>
+        )}
 
+        {(activeTab === "ALL" || activeTab === "GST") && (
         <button
           type="button"
           onClick={() => {
-            setActiveTab((prev) => (prev === "GST" ? "ALL" : "GST"));
-            setPage(1);
+            if (!showDailyResults) {
+              setActiveTab((prev) => (prev === "GST" ? "ALL" : "GST"));
+              setPage(1);
+            }
           }}
           className={`text-left bg-white rounded-lg shadow-sm border p-3 sm:p-4 flex items-center justify-between gap-2 transition cursor-pointer hover:shadow-md ${
             activeTab === "GST" ? "ring-2 ring-emerald-500 border-emerald-500 bg-emerald-50/30" : ""
@@ -795,6 +938,7 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
             <FileSpreadsheet className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
         </button>
+        )}
 
         <button
           type="button"
@@ -823,8 +967,277 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
             <Phone className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
         </button>
-      </div>
 
+        {activeTab !== "ALL" && (
+          <>
+            <button
+              type="button"
+              onClick={() => switchLeadView("followup")}
+              className={`text-left bg-white rounded-lg shadow-sm border p-3 sm:p-4 flex items-center justify-between gap-2 transition cursor-pointer hover:shadow-md ${
+                isFollowUpTab ? "ring-2 ring-amber-500 border-amber-500 bg-amber-50/30" : ""
+              }`}
+            >
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs uppercase text-slate-500 font-medium">
+                  Follow Ups
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-800 mt-1">
+                  {summary.followUpCount || 0}
+                </p>
+              </div>
+              <div className="shrink-0 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">
+                <MessageSquarePlus className="h-4 w-4 sm:h-5 sm:w-5" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => switchLeadView("converted")}
+              className={`text-left bg-white rounded-lg shadow-sm border p-3 sm:p-4 flex items-center justify-between gap-2 transition cursor-pointer hover:shadow-md ${
+                isConvertedTab ? "ring-2 ring-emerald-500 border-emerald-500 bg-emerald-50/30" : ""
+              }`}
+            >
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs uppercase text-slate-500 font-medium">
+                  Converted
+                </p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-800 mt-1">
+                  {summary.convertedCount || 0}
+                </p>
+              </div>
+              <div className="shrink-0 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                <ArrowRightCircle className="h-4 w-4 sm:h-5 sm:w-5" />
+              </div>
+            </button>
+          </>
+        )}
+      </div>
+      )}
+
+      {isDailyTab && !showDailyResults ? (
+        <div className="bg-white border rounded-xl shadow-sm p-5 sm:p-8 max-w-3xl mx-auto">
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-1">
+            Choose Data Type &amp; Filters
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 mb-6">
+            Select whether you want Domain, MCA, or GST leads and apply filters before viewing or syncing.
+          </p>
+
+          {/* Type Selector */}
+          <div className="mb-6">
+            <label className="block text-sm font-semibold text-slate-700 mb-2">
+              Type
+            </label>
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { id: "DOMAIN", label: "Domain", icon: Globe, ring: "border-blue-600 bg-blue-50 text-blue-700" },
+                { id: "MCA", label: "MCA", icon: Building2, ring: "border-purple-600 bg-purple-50 text-purple-700" },
+                { id: "GST", label: "GST", icon: FileSpreadsheet, ring: "border-emerald-600 bg-emerald-50 text-emerald-700" },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = selectedFormType === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedFormType(item.id);
+                      setFormState(item.id === "MCA" || item.id === "GST" ? "ALL" : "");
+                      setFormCity("");
+                    }}
+                    className={`flex items-center justify-center gap-2 py-3 px-3 rounded-lg border-2 font-semibold text-sm transition ${
+                      active
+                        ? item.ring
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Dynamic Fields */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
+                  Date Type
+                </label>
+                <select
+                  value={formDateField}
+                  onChange={(e) => setFormDateField(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                >
+                  <option value="fetchedDate">Sync Date</option>
+                  <option value="registrationDate">Reg Date</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
+                  From Date (Optional)
+                </label>
+                <input
+                  type="date"
+                  value={formStartDate}
+                  max={formEndDate || undefined}
+                  onChange={(e) => setFormStartDate(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
+                  To Date (Optional)
+                </label>
+                <input
+                  type="date"
+                  value={formEndDate}
+                  min={formStartDate || undefined}
+                  onChange={(e) => setFormEndDate(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                />
+              </div>
+            </div>
+
+            {selectedFormType === "DOMAIN" && (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
+                    Extension
+                  </label>
+                  <select
+                    value={formExtension}
+                    onChange={(e) => setFormExtension(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                  >
+                    <option value="all">All Extensions</option>
+                    <option value=".in">.in Domains</option>
+                    <option value=".com">.com Domains</option>
+                    <option value=".co.in">.co.in Domains</option>
+                    <option value=".org">.org Domains</option>
+                    <option value=".net">.net Domains</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
+                    State (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={formState}
+                    onChange={(e) => setFormState(e.target.value)}
+                    placeholder="e.g. Karnataka, Tamil Nadu"
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                  />
+                </div>
+              </>
+            )}
+
+            {(selectedFormType === "MCA" || selectedFormType === "GST") && (
+              <div className="relative" ref={stateMenuRef}>
+                <label className="block text-xs font-semibold text-slate-600 uppercase mb-1">
+                  State
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowStateMenu((prev) => !prev);
+                    setStateSearch("");
+                  }}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white flex items-center justify-between text-slate-700 hover:border-slate-400"
+                >
+                  <span>
+                    {(
+                      MCA_STATES.find((s) => s.value === (formState || "ALL"))?.label ||
+                      "All States"
+                    ).replace(/^MCA:\s*/, "")}
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-slate-500" />
+                </button>
+                {showStateMenu && (
+                  <div className="absolute left-0 right-0 bottom-full mb-1 bg-white border border-slate-200 rounded-lg shadow-xl z-40">
+                    <div className="p-2 border-b border-slate-100">
+                      <input
+                        type="text"
+                        value={stateSearch}
+                        onChange={(e) => setStateSearch(e.target.value)}
+                        placeholder="Search state..."
+                        autoFocus
+                        className="w-full border border-slate-300 rounded px-2.5 py-1.5 text-sm focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+                    <div className="max-h-48 overflow-y-auto py-1">
+                      {MCA_STATES.filter((st) =>
+                        st.label
+                          .replace(/^MCA:\s*/, "")
+                          .toLowerCase()
+                          .includes(stateSearch.trim().toLowerCase())
+                      ).map((st) => {
+                        const isSelected = st.value === (formState || "ALL");
+                        return (
+                          <button
+                            key={st.value}
+                            type="button"
+                            onClick={() => {
+                              setFormState(st.value);
+                              setShowStateMenu(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between hover:bg-blue-50 ${
+                              isSelected
+                                ? "bg-blue-50 text-blue-700 font-medium"
+                                : "text-slate-700"
+                            }`}
+                          >
+                            <span>{st.label.replace(/^MCA:\s*/, "")}</span>
+                            {isSelected && <Check className="h-4 w-4 text-blue-600" />}
+                          </button>
+                        );
+                      })}
+                      {MCA_STATES.filter((st) =>
+                        st.label
+                          .replace(/^MCA:\s*/, "")
+                          .toLowerCase()
+                          .includes(stateSearch.trim().toLowerCase())
+                      ).length === 0 && (
+                        <p className="text-xs text-slate-400 text-center py-3">
+                          No matching state
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={applyFormAndShow}
+              className="flex-1 sm:flex-none justify-center bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-2.5 rounded-lg text-sm shadow-sm flex items-center gap-2"
+            >
+              <Search className="h-4 w-4" />
+              Show {selectedFormType} Leads
+            </button>
+            <button
+              type="button"
+              onClick={handleSyncFromForm}
+              disabled={syncing}
+              className="flex-1 sm:flex-none justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-2.5 rounded-lg text-sm shadow-sm flex items-center gap-2 disabled:opacity-60"
+            >
+              {syncing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+              {syncing ? `Syncing ${selectedFormType}...` : `Sync & Show ${selectedFormType}`}
+            </button>
+          </div>
+        </div>
+      ) : (
+      <>
       {/* Action Buttons Toolbar (Single Line) */}
       <div className="bg-white border rounded-lg p-3 mb-6 shadow-sm flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 whitespace-nowrap">
         {!isDailyTab ? (
@@ -872,16 +1285,13 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           </div>
         ) : (
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-2">
-          <select
-            value={syncSource}
-            onChange={(e) => setSyncSource(e.target.value)}
-            className="border border-slate-300 rounded-md px-2.5 py-2 text-sm bg-white"
-          >
-            <option value="ALL">Sync: All Feeds</option>
-            <option value="DOMAIN">Domains Only</option>
-            <option value="MCA">MCA Only</option>
-            <option value="GST">GST Only</option>
-          </select>
+          <span className="border border-blue-200 bg-blue-50 text-blue-800 font-semibold rounded-md px-3 py-2 text-sm">
+            {syncSource === "DOMAIN"
+              ? "Domains Only"
+              : syncSource === "MCA"
+              ? "MCA Only"
+              : "GST Only"}
+          </span>
 
           {(syncSource === "ALL" || syncSource === "DOMAIN") && (
             <select
@@ -1093,19 +1503,21 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={activeTab}
-            onChange={(e) => {
-              setActiveTab(e.target.value);
-              setPage(1);
-            }}
-            className="border border-slate-300 rounded-md px-2.5 py-1.5 text-sm bg-white"
-          >
-            <option value="ALL">All Sources ({summary.total || 0})</option>
-            <option value="DOMAIN">Domain ({summary.domainCount || 0})</option>
-            <option value="MCA">MCA ({summary.mcaCount || 0})</option>
-            <option value="GST">GST ({summary.gstCount || 0})</option>
-          </select>
+          {!isDailyTab && (
+            <select
+              value={activeTab}
+              onChange={(e) => {
+                setActiveTab(e.target.value);
+                setPage(1);
+              }}
+              className="border border-slate-300 rounded-md px-2.5 py-1.5 text-sm bg-white"
+            >
+              <option value="ALL">All Sources ({summary.total || 0})</option>
+              <option value="DOMAIN">Domain ({summary.domainCount || 0})</option>
+              <option value="MCA">MCA ({summary.mcaCount || 0})</option>
+              <option value="GST">GST ({summary.gstCount || 0})</option>
+            </select>
+          )}
 
           {(isFollowUpTab || isClosedTab) && (
             <select
@@ -1623,6 +2035,8 @@ const DailyLeads = ({ initialLeadView = "daily" }) => {
           </div>
         )}
       </div>
+      </>
+      )}
 
       {/* Import Modal */}
       {showImport && (

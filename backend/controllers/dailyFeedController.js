@@ -42,6 +42,10 @@ const getDailyFeeds = async (req, res) => {
       startDate = "",
       endDate = "",
       dateField = "fetchedDate",
+      extension = "",
+      country = "",
+      state = "",
+      city = "",
       exportAll = "false",
       convertedOnly = "false",
       excludeConverted = "false",
@@ -142,6 +146,47 @@ const getDailyFeeds = async (req, res) => {
       ];
     }
 
+    const andConditions = [];
+    if (extension && extension !== "all") {
+      const extClean = extension.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      andConditions.push({ domain: new RegExp(`${extClean}$`, "i") });
+    }
+    if (state && state.trim() && state.trim().toLowerCase() !== "all") {
+      const stEsc = state.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const stRegex = new RegExp(stEsc, "i");
+      andConditions.push({
+        $or: [{ state: stRegex }, { address: stRegex }, { roc: stRegex }],
+      });
+    }
+    if (city && city.trim()) {
+      const cityEsc = city.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const cityRegex = new RegExp(cityEsc, "i");
+      andConditions.push({
+        $or: [{ city: cityRegex }, { address: cityRegex }, { state: cityRegex }],
+      });
+    }
+    if (country && country.trim() && country.trim().toLowerCase() !== "all") {
+      const cEsc = country.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const cRegex = new RegExp(cEsc, "i");
+      if (country.trim().toLowerCase() === "india") {
+        andConditions.push({
+          $or: [
+            { country: cRegex },
+            { address: cRegex },
+            { domain: /\.in$/i },
+            { source: { $in: ["MCA", "GST"] } },
+          ],
+        });
+      } else {
+        andConditions.push({
+          $or: [{ country: cRegex }, { address: cRegex }, { state: cRegex }],
+        });
+      }
+    }
+    if (andConditions.length > 0) {
+      query.$and = andConditions;
+    }
+
     if (exportAll === "true") {
       const items = await DailyFeedLead.find(query)
         .sort({ registrationDate: -1, createdAt: -1 })
@@ -174,6 +219,7 @@ const getDailyFeeds = async (req, res) => {
         .lean(),
       DailyFeedLead.countDocuments(query),
       DailyFeedLead.aggregate([
+        ...(source && source !== "ALL" ? [{ $match: { source } }] : []),
         {
           $group: {
             _id: null,
