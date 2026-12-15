@@ -1,10 +1,16 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Camera } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { employeename } from "../../api/services/projectServices";
 
 const EmployeeAttendance = () => {
   const navigate = useNavigate();
   const employeeId = localStorage.getItem("empId");
+  const role = localStorage.getItem("role") || "";
+  const isSuperadmin = role.trim().toLowerCase() === "superadmin";
+  const [activeEmployees, setActiveEmployees] = useState([]);
+  const [selectedEmpId, setSelectedEmpId] = useState("");
+  const [selectedEmpName, setSelectedEmpName] = useState("");
   const [photo, setPhoto] = useState(null);
   const [attendanceDetails] = useState({
     employeeId: "",
@@ -26,6 +32,14 @@ const EmployeeAttendance = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   useEffect(() => {
     setIsMounted(true);
+    if (isSuperadmin && employeeId) {
+      employeename(employeeId)
+        .then((res) => {
+          const list = Array.isArray(res.data) ? res.data : [];
+          setActiveEmployees(list);
+        })
+        .catch((err) => console.error("Failed to load active employees:", err));
+    }
     return () => {
       setIsMounted(false);
       stopCamera();
@@ -162,6 +176,11 @@ const EmployeeAttendance = () => {
 
     setIsSubmitting(true);
 
+    if (isSuperadmin && !selectedEmpId) {
+      alert("Please select an active employee first.");
+      return;
+    }
+
     const currentDate = new Date();
     const year = currentDate.getFullYear();
     const month = String(currentDate.getMonth() + 1).padStart(2, '0');
@@ -171,8 +190,10 @@ const EmployeeAttendance = () => {
 
     const submissionData = {
       photo,
-      employeeId: employeeId || "Unknown",
-      employeeName: attendanceDetails.employeeName || "Unknown",
+      employeeId: isSuperadmin ? selectedEmpId : employeeId || "Unknown",
+      employeeName: isSuperadmin
+        ? selectedEmpName || "Unknown"
+        : attendanceDetails.employeeName || "Unknown",
       date: formattedDate,
       status: "Present",
       logintime: formattedTime,
@@ -222,6 +243,33 @@ const EmployeeAttendance = () => {
 
   return (
     <div className="container mx-auto p-6 mt-20">
+      {isSuperadmin && (
+        <div className="max-w-md mx-auto mb-6 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <label className="block text-sm font-semibold text-slate-700 mb-2">
+            Select Active Employee *
+          </label>
+          <select
+            value={selectedEmpId}
+            onChange={(e) => {
+              const id = e.target.value;
+              setSelectedEmpId(id);
+              const emp = activeEmployees.find((item) => String(item._id || item.id) === String(id));
+              setSelectedEmpName(emp?.name || "");
+            }}
+            className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">-- Select Active Employee --</option>
+            {activeEmployees.map((emp) => {
+              const id = emp._id || emp.id;
+              return (
+                <option key={id} value={id}>
+                  {emp.name}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      )}
       <h2 className="text-4xl font-bold mb-6">Employee Attendance</h2>
 
       {!submittedData && (

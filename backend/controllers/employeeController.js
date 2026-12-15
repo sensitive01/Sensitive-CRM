@@ -117,7 +117,7 @@ const getEmployeeNames = async (req, res) => {
 
     let employees;
     if (empdata.role === "Superadmin") {
-      employees = await Employee.find({}, "name");
+      employees = await Employee.find({ status: { $regex: /^active$/i } }, "name status");
     } else {
       employees = [{ name: empdata.name }];
     }

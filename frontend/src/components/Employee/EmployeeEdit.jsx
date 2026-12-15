@@ -10,6 +10,12 @@ const EmployeeEdit = () => {
   console.log(id);
   const [showPassword, setShowPassword] = useState(false);
   const [profileImagePreview, setProfileImagePreview] = useState(null);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [filePreviews, setFilePreviews] = useState({
+    idProofFile: null,
+    resume: null,
+    addressProofFile: null,
+  });
 
   const togglePasswordVisibility = () => {
     setShowPassword((prev) => !prev);
@@ -112,6 +118,18 @@ const EmployeeEdit = () => {
         setProfileImagePreview(null);
       }
     } else {
+      const file = files[0];
+      if (["idProofFile", "resume", "addressProofFile"].includes(name)) {
+        if (file) {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            setFilePreviews((prev) => ({ ...prev, [name]: reader.result }));
+          };
+          reader.readAsDataURL(file);
+        } else {
+          setFilePreviews((prev) => ({ ...prev, [name]: null }));
+        }
+      }
       setFormData((prevData) => ({
         ...prevData,
         [name]: files[0],
@@ -230,6 +248,67 @@ const EmployeeEdit = () => {
         `Failed to submit the form: ${error.response ? error.response.data.error : "Unknown error"}`,
       );
     }
+  };
+
+  const getPreviewUrl = (name) => {
+    if (name === "profileImage") {
+      if (profileImagePreview) return profileImagePreview;
+    } else if (filePreviews[name]) {
+      return filePreviews[name];
+    }
+    const val = formData[name];
+    if (typeof val === "string" && (val.startsWith("http") || val.startsWith("data:"))) {
+      return val;
+    }
+    return null;
+  };
+
+  const renderFileField = (name, label, title, accept) => {
+    const previewUrl = getPreviewUrl(name);
+    const fileObj = formData[name];
+    const displayText =
+      fileObj instanceof File
+        ? fileObj.name
+        : previewUrl
+        ? "File uploaded (click to view)"
+        : "No file chosen";
+
+    return (
+      <div>
+        <label className="block font-semibold mb-1">{label}</label>
+        <input
+          id={`emp-edit-${name}`}
+          type="file"
+          name={name}
+          accept={accept}
+          onChange={handleFileChange}
+          className="hidden"
+        />
+        <div
+          onClick={() => {
+            if (previewUrl) setPreviewDoc({ title, url: previewUrl });
+          }}
+          className={`w-full px-3 py-2 border rounded-md flex items-center gap-3 bg-white ${
+            previewUrl ? "cursor-pointer hover:border-blue-400" : ""
+          }`}
+        >
+          <label
+            htmlFor={`emp-edit-${name}`}
+            onClick={(e) => e.stopPropagation()}
+            className="px-3 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded text-xs font-medium text-slate-700 cursor-pointer shrink-0"
+          >
+            Choose file
+          </label>
+          <span
+            className={`text-sm truncate ${
+              previewUrl ? "text-blue-600 font-medium" : "text-slate-500"
+            }`}
+          >
+            {displayText}
+          </span>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -510,49 +589,9 @@ const EmployeeEdit = () => {
               />
             </div>
 
-            <div>
-              <label className="block font-semibold">Upload ID Proof</label>
-              {formData.idProofFile ? (
-                <div>
-                  <img
-                    src={formData.idProofFile}
-                    alt="idProofFile"
-                    className="w-32 h-32 object-cover"
-                  />
-                </div>
-              ) : (
-                <p>No idProofFile uploaded</p>
-              )}
-              <input
-                type="file"
-                name="idProofFile"
-                onChange={handleFileChange}
-                className="w-full px-4 py-2 border rounded-md"
-              />
-            </div>
+            {renderFileField("idProofFile", "Upload ID Proof", "ID Proof")}
 
-            <div className="mb-6">
-              <label className="block font-semibold mb-2">Profile Image</label>
-              <div className="flex items-center space-x-4">
-                <input
-                  type="file"
-                  name="profileImage"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  className="w-full px-4 py-2 border rounded-md"
-                />
-                {/* Display existing or newly selected profile image */}
-                {(profileImagePreview || formData.profileImage) && (
-                  <div className="w-24 h-24 rounded-full overflow-hidden">
-                    <img
-                      src={profileImagePreview || formData.profileImage}
-                      alt="Profile"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
+            {renderFileField("profileImage", "Profile Image", "Profile Image", "image/*")}
 
             <div>
               <label className="block font-semibold">Qualification</label>
@@ -587,27 +626,7 @@ const EmployeeEdit = () => {
               />
             </div>
 
-            <div>
-              <label className="block font-semibold">Resume</label>
-              {formData.resume ? (
-                <div>
-                  <img
-                    src={formData.resume}
-                    alt="Resume"
-                    className="w-32 h-32 object-cover"
-                  />
-                </div>
-              ) : (
-                <p>No resume uploaded</p>
-              )}
-              <label className="block font-semibold">Upload Resume</label>
-              <input
-                type="file"
-                name="resume"
-                onChange={handleFileChange}
-                className="w-full px-4 py-2 border rounded-md"
-              />
-            </div>
+            {renderFileField("resume", "Upload Resume", "Resume")}
 
             <div>
               <label className="block font-semibold">DOJ</label>
@@ -817,28 +836,7 @@ const EmployeeEdit = () => {
               />
             </div>
 
-            <div>
-              <label className="block font-semibold">
-                Upload Address Proof
-              </label>
-              {formData.addressProofFile ? (
-                <div>
-                  <img
-                    src={formData.addressProofFile}
-                    alt="idProofFile"
-                    className="w-32 h-32 object-cover"
-                  />
-                </div>
-              ) : (
-                <p>No addressProofFile uploaded</p>
-              )}
-              <input
-                type="file"
-                name="addressProofFile"
-                onChange={handleFileChange}
-                className="w-full px-4 py-2 border rounded-md"
-              />
-            </div>
+            {renderFileField("addressProofFile", "Upload Address Proof", "Address Proof")}
 
             <div>
               <label className="block font-semibold mb-2">Password</label>
@@ -872,6 +870,56 @@ const EmployeeEdit = () => {
           </div>
         </form>
       </div>
+
+      {previewDoc && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">{previewDoc.title}</h3>
+              <button
+                type="button"
+                onClick={() => setPreviewDoc(null)}
+                className="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100"
+              >
+                Close
+              </button>
+            </div>
+            <div className="p-4 bg-slate-100 flex-1 overflow-auto flex items-center justify-center">
+              {String(previewDoc.url).startsWith("data:application/pdf") ||
+              String(previewDoc.url).toLowerCase().endsWith(".pdf") ? (
+                <iframe
+                  src={previewDoc.url}
+                  title={previewDoc.title}
+                  className="w-full h-[75vh] rounded-lg bg-white border border-slate-200"
+                />
+              ) : (
+                <>
+                  <img
+                    src={previewDoc.url}
+                    alt={previewDoc.title}
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                      if (e.currentTarget.nextSibling) {
+                        e.currentTarget.nextSibling.style.display = "block";
+                      }
+                    }}
+                    className="max-w-full max-h-[75vh] rounded-lg object-contain shadow"
+                  />
+                  <p style={{ display: "none" }} className="text-sm text-slate-500">
+                    Unable to preview this file.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

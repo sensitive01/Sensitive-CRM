@@ -349,6 +349,12 @@ const PayrollEmployee = () => {
             className="flex-1 sm:flex-none px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm sm:text-base"
           />
           <button
+            onClick={() => navigate("/adjustment-table")}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded whitespace-nowrap text-sm sm:text-base"
+          >
+            Adjustments
+          </button>
+          <button
             onClick={exportToExcel}
             className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded whitespace-nowrap text-sm sm:text-base"
           >

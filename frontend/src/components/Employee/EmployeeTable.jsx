@@ -242,15 +242,32 @@ const EmployeeTable = () => {
       {
         Header: "Profile Picture",
         accessor: "profileImage",
-        Cell: ({ value }) => (
-          <div className="flex justify-center items-center">
-            <img
-              src={value}
-              alt="Profile"
-              className="w-12 h-12 rounded-full object-cover"
-            />
-          </div>
-        ),
+        Cell: ({ value, row }) => {
+          const initial = (row?.original?.name || "U").charAt(0).toUpperCase();
+          return (
+            <div className="flex justify-center items-center">
+              {value ? (
+                <img
+                  src={value}
+                  alt={initial}
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                    if (e.currentTarget.nextSibling) {
+                      e.currentTarget.nextSibling.style.display = "flex";
+                    }
+                  }}
+                  className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                />
+              ) : null}
+              <div
+                style={{ display: value ? "none" : "flex" }}
+                className="w-12 h-12 rounded-full bg-blue-100 text-blue-700 font-semibold text-base items-center justify-center border border-blue-200"
+              >
+                {initial}
+              </div>
+            </div>
+          );
+        },
       },
       { Header: "Emp ID", accessor: "empId" },
       { Header: "Name", accessor: "name" },

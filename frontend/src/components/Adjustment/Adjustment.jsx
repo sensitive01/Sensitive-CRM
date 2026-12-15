@@ -10,6 +10,9 @@ function Adjustment() {
         { id: Date.now(), empId: "", type: "", month: "", amount: "", note: "" },
     ]);
     const [employees, setEmployees] = useState([]);
+    const [openDropdownId, setOpenDropdownId] = useState(null);
+    const [openMonthDropdownId, setOpenMonthDropdownId] = useState(null);
+    const [empSearch, setEmpSearch] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
 
@@ -18,7 +21,15 @@ function Adjustment() {
             try {
                 setLoading(true);
                 const res = await employeename(empid);
-                setEmployees(res.data);
+                const list = Array.isArray(res.data) ? res.data : [];
+                const activeOnly = list.filter((emp) => {
+                    if (emp.status !== undefined && emp.status !== null && emp.status !== "") {
+                        return String(emp.status).trim().toLowerCase() === "active";
+                    }
+                    if (emp.isActive !== undefined) return Boolean(emp.isActive);
+                    return true;
+                });
+                setEmployees(activeOnly);
             } catch {
                 setError("Failed to fetch employees.");
             } finally {
@@ -95,25 +106,74 @@ function Adjustment() {
                                    rounded-xl p-6 mb-8 space-y-5"
                     >
                         {/* Employee */}
-                        <div>
+                        <div className="relative">
                             <label className="block text-sm font-semibold text-indigo-700 mb-2">
                                 Employee
                             </label>
-                            <select
-                                name="empId"
-                                value={payroll.empId}
-                                onChange={(e) => handleChange(payroll.id, e)}
-                                required
-                                className="w-full p-3 rounded-lg border border-indigo-300
-                                           focus:ring-2 focus:ring-indigo-500"
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setOpenDropdownId(openDropdownId === payroll.id ? null : payroll.id);
+                                    setEmpSearch("");
+                                }}
+                                className="w-full p-3 rounded-lg border border-indigo-300 bg-white text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
                             >
-                                <option value="">Select Employee</option>
-                                {employees.map(emp => (
-                                    <option key={emp.id} value={emp.id}>
-                                        {emp.name}
-                                    </option>
-                                ))}
-                            </select>
+                                <span className={payroll.empId ? "text-gray-900 font-medium" : "text-gray-400"}>
+                                    {employees.find((e) => String(e.id) === String(payroll.empId))?.name ||
+                                        "Select Employee"}
+                                </span>
+                                <span className="text-gray-400 text-xs">▼</span>
+                            </button>
+                            {openDropdownId === payroll.id && (
+                                <div className="absolute z-30 mt-1 w-full bg-white border border-indigo-200 rounded-xl shadow-lg overflow-hidden">
+                                    <div className="p-2 border-b border-gray-100">
+                                        <input
+                                            type="text"
+                                            value={empSearch}
+                                            onChange={(e) => setEmpSearch(e.target.value)}
+                                            placeholder="Search active employee..."
+                                            autoFocus
+                                            className="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                                        />
+                                    </div>
+                                    <div className="max-h-56 overflow-y-auto divide-y divide-gray-50">
+                                        {employees
+                                            .filter((emp) =>
+                                                (emp.name || "")
+                                                    .toLowerCase()
+                                                    .includes(empSearch.trim().toLowerCase())
+                                            )
+                                            .map((emp) => (
+                                                <button
+                                                    type="button"
+                                                    key={emp.id}
+                                                    onClick={() => {
+                                                        handleChange(payroll.id, {
+                                                            target: { name: "empId", value: emp.id },
+                                                        });
+                                                        setOpenDropdownId(null);
+                                                    }}
+                                                    className={`w-full text-left px-4 py-2.5 text-sm hover:bg-indigo-50 transition ${
+                                                        String(payroll.empId) === String(emp.id)
+                                                            ? "bg-indigo-50 text-indigo-700 font-semibold"
+                                                            : "text-gray-700"
+                                                    }`}
+                                                >
+                                                    {emp.name}
+                                                </button>
+                                            ))}
+                                        {employees.filter((emp) =>
+                                            (emp.name || "")
+                                                .toLowerCase()
+                                                .includes(empSearch.trim().toLowerCase())
+                                        ).length === 0 && (
+                                            <div className="px-4 py-3 text-xs text-gray-400 text-center">
+                                                No active employees found
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         {/* Type */}
@@ -136,25 +196,50 @@ function Adjustment() {
                         </div>
 
                         {/* Month */}
-                        <div>
+                        <div className="relative">
                             <label className="block text-sm font-semibold text-indigo-700 mb-2">
                                 Month
                             </label>
-                            <select
-                                name="month"
-                                value={payroll.month}
-                                onChange={(e) => handleChange(payroll.id, e)}
-                                required
-                                className="w-full p-3 rounded-lg border border-indigo-300"
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setOpenMonthDropdownId(
+                                        openMonthDropdownId === payroll.id ? null : payroll.id
+                                    )
+                                }
+                                className="w-full p-3 rounded-lg border border-indigo-300 bg-white text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
                             >
-                                <option value="">Select Month</option>
-                                {[
-                                    "January","February","March","April","May","June",
-                                    "July","August","September","October","November","December"
-                                ].map(month => (
-                                    <option key={month} value={month}>{month}</option>
-                                ))}
-                            </select>
+                                <span className={payroll.month ? "text-gray-900 font-medium" : "text-gray-400"}>
+                                    {payroll.month || "Select Month"}
+                                </span>
+                                <span className="text-gray-400 text-xs">▼</span>
+                            </button>
+                            {openMonthDropdownId === payroll.id && (
+                                <div className="absolute z-30 mt-1 w-full bg-white border border-indigo-200 rounded-xl shadow-lg p-2 grid grid-cols-3 gap-1.5">
+                                    {[
+                                        "January","February","March","April","May","June",
+                                        "July","August","September","October","November","December"
+                                    ].map((month) => (
+                                        <button
+                                            type="button"
+                                            key={month}
+                                            onClick={() => {
+                                                handleChange(payroll.id, {
+                                                    target: { name: "month", value: month },
+                                                });
+                                                setOpenMonthDropdownId(null);
+                                            }}
+                                            className={`px-2.5 py-2 rounded-lg text-xs font-medium text-center transition ${
+                                                payroll.month === month
+                                                    ? "bg-indigo-600 text-white"
+                                                    : "bg-slate-50 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700"
+                                            }`}
+                                        >
+                                            {month}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
 
                         {/* Amount */}
