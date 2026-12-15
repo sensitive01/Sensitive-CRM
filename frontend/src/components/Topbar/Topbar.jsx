@@ -8,6 +8,7 @@ import {
   Search,
   ChevronDown,
   LayoutDashboard,
+  Calendar,
   Briefcase,
   Users,
   Clipboard,
@@ -71,6 +72,7 @@ const Topbar = () => {
 
   const menuItems = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+    { label: "Schedules", path: "/schedules", icon: Calendar },
     {
       label: "Clients",
       icon: Briefcase,

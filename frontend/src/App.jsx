@@ -5,6 +5,7 @@ import LoginPage from "./components/Login/Login";
 import Preloader from "./components/preloader/Preloader";
 
 const Dashboard = lazy(() => import("./components/Dashboard/Dashboard"));
+const Schedules = lazy(() => import("./components/Schedules/Schedules"));
 const EmployeeTable = lazy(() => import("./components/Employee/EmployeeTable"));
 const Employee = lazy(() => import("./components/Employee/Employee"));
 const SignUp = lazy(() => import("./assets/SignUp"));
@@ -142,6 +143,7 @@ const RoutesWithPreloader = () => {
 
   const employeeRoutes = [
     '/dashboard',
+    '/schedules',
     '/attendance-table',
     '/attendance-form',
     '/leave-table',
@@ -162,6 +164,7 @@ const RoutesWithPreloader = () => {
   const adminRoutes = [
     '/admin',
     '/dashboard',
+    '/schedules',
     '/employee-table',
     '/employee-form',
     '/employee-edit',
@@ -253,6 +256,7 @@ const RoutesWithPreloader = () => {
                 <AdminLayout loading={loading}>
                   <Routes>
                     <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/schedules" element={<Schedules />} />
                     <Route path="/attendance-table" element={<AttendanceTable />} />
                     <Route path="/attendance-form" element={<EmployeeAttendance />} />
                     <Route path="/leave-table" element={<LeaveTable />} />
@@ -281,6 +285,7 @@ const RoutesWithPreloader = () => {
                   <Routes>
                     <Route path="/admin" element={<AdminForm />} />
                     <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/schedules" element={<Schedules />} />
                     <Route path="/employee-table" element={<EmployeeTable />} />
                     <Route path="/employee-form" element={<Employee />} />
                     <Route path="/employee-edit/:id" element={<EmployeeEdit />} />
