@@ -5,7 +5,7 @@ const attachmentSchema = new mongoose.Schema(
     name: { type: String, required: true },
     type: { type: String, default: "" },
     size: { type: Number, default: 0 },
-    data: { type: String, default: "" }, // base64 data URL or external URL
+    data: { type: String, default: "" },
   },
   { _id: false }
 );
@@ -20,6 +20,9 @@ const scheduleSchema = new mongoose.Schema(
     },
     project: { type: String, default: "", trim: true },
     dateTime: { type: Date, required: true },
+    time: { type: String, default: "", trim: true },
+    postponedDate: { type: Date, default: null },
+    postponedTime: { type: String, default: "", trim: true },
     mode: {
       type: String,
       enum: ["Online", "Offline"],

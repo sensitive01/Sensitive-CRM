@@ -397,7 +397,7 @@ const Topbar = () => {
                   <span className="hidden sm:inline">Login Activity</span>
                 </Link>
               )}
-              {installPrompt && (
+              {/* {installPrompt && (
                 <button
                   onClick={handleInstallApp}
                   className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-md shadow-sm transition-colors"
@@ -406,7 +406,7 @@ const Topbar = () => {
                   <Download className="h-4 w-4" />
                   <span>Install App</span>
                 </button>
-              )}
+              )} */}
               {/* <button
                 onClick={toggleSearch}
                 className="p-2 hover:bg-blue-700 rounded-md"

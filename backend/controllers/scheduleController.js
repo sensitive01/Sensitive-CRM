@@ -78,7 +78,7 @@ exports.updateSchedule = async (req, res) => {
 // Update status & optional Minutes of Meeting
 exports.updateScheduleStatus = async (req, res) => {
   try {
-    const { status, minutesOfMeeting } = req.body;
+    const { status, minutesOfMeeting, postponedDate, postponedTime } = req.body;
     const allowedStatuses = ["Scheduled", "Completed", "Postponed", "Cancelled"];
     if (!allowedStatuses.includes(status)) {
       return res.status(400).json({ success: false, message: "Invalid status value" });
@@ -87,6 +87,10 @@ exports.updateScheduleStatus = async (req, res) => {
     const updateFields = { status };
     if (status === "Completed" && minutesOfMeeting !== undefined) {
       updateFields.minutesOfMeeting = minutesOfMeeting;
+    }
+    if (status === "Postponed") {
+      if (postponedDate) updateFields.postponedDate = postponedDate;
+      if (postponedTime !== undefined) updateFields.postponedTime = postponedTime;
     }
 
     const updated = await Schedule.findByIdAndUpdate(

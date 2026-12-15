@@ -32,7 +32,8 @@ const EMPTY_FORM = {
   client: "",
   status: "Scheduled",
   project: "",
-  dateTime: "",
+  date: "",
+  time: "",
   mode: "Online",
   location: "",
   additionalParticipants: "",
@@ -43,28 +44,50 @@ const EMPTY_FORM = {
   minutesOfMeeting: "",
 };
 
-const formatDateTime = (val) => {
+const formatDateOnly = (val) => {
   if (!val) return "—";
   const d = new Date(val);
   if (isNaN(d.getTime())) return "—";
-  return d.toLocaleString("en-IN", {
+  return d.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
   });
 };
 
-const toDateTimeLocal = (val) => {
+const formatTime12 = (timeStr) => {
+  if (!timeStr) return "";
+  const [hStr, mStr] = timeStr.split(":");
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (isNaN(h) || isNaN(m)) return timeStr;
+  const ampm = h >= 12 ? "pm" : "am";
+  const h12 = h % 12 || 12;
+  return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+};
+
+const formatDateTime = (val, timeStr) => {
+  if (!val) return "—";
+  const datePart = formatDateOnly(val);
+  if (timeStr) return `${datePart}, ${formatTime12(timeStr)}`;
+  const d = new Date(val);
+  if (!isNaN(d.getTime()) && (d.getHours() !== 0 || d.getMinutes() !== 0)) {
+    const timePart = d.toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+    return `${datePart}, ${timePart}`;
+  }
+  return datePart;
+};
+
+const toDateInput = (val) => {
   if (!val) return "";
   const d = new Date(val);
   if (isNaN(d.getTime())) return "";
   const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours()
-  )}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
 const Schedules = () => {
@@ -73,6 +96,8 @@ const Schedules = () => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [modeFilter, setModeFilter] = useState("All");
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   // Modals
   const [showFormModal, setShowFormModal] = useState(false);
@@ -86,6 +111,8 @@ const Schedules = () => {
   const [statusModalItem, setStatusModalItem] = useState(null);
   const [newStatus, setNewStatus] = useState("Completed");
   const [momText, setMomText] = useState("");
+  const [postponedDate, setPostponedDate] = useState("");
+  const [postponedTime, setPostponedTime] = useState("");
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const fetchSchedules = async () => {
@@ -142,6 +169,16 @@ const Schedules = () => {
     });
   }, [schedules, statusFilter, modeFilter, search]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, statusFilter, modeFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredSchedules.length / ITEMS_PER_PAGE));
+  const paginatedSchedules = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return filteredSchedules.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredSchedules, currentPage]);
+
   const openAddModal = () => {
     setEditingId(null);
     setFormData(EMPTY_FORM);
@@ -154,7 +191,8 @@ const Schedules = () => {
       client: item.client || "",
       status: item.status || "Scheduled",
       project: item.project || "",
-      dateTime: toDateTimeLocal(item.dateTime),
+      date: toDateInput(item.dateTime),
+      time: item.time || "",
       mode: item.mode || "Online",
       location: item.location || "",
       additionalParticipants: item.additionalParticipants || "",
@@ -206,16 +244,20 @@ const Schedules = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!formData.client.trim() || !formData.title.trim() || !formData.dateTime) {
-      alert("Please fill Client, Title / Agenda, and Date & Time.");
+    if (!formData.client.trim() || !formData.title.trim() || !formData.date) {
+      alert("Please fill Client, Title / Agenda, and Date.");
       return;
     }
 
     try {
       setSaving(true);
+      const isoDate = formData.time
+        ? new Date(`${formData.date}T${formData.time}`).toISOString()
+        : new Date(`${formData.date}T00:00:00`).toISOString();
       const payload = {
         ...formData,
-        dateTime: new Date(formData.dateTime).toISOString(),
+        dateTime: isoDate,
+        time: formData.time || "",
         createdBy: localStorage.getItem("empName") || localStorage.getItem("role") || "",
       };
 
@@ -250,16 +292,24 @@ const Schedules = () => {
     setStatusModalItem(item);
     setNewStatus(item.status === "Scheduled" ? "Completed" : item.status);
     setMomText(item.minutesOfMeeting || "");
+    setPostponedDate(toDateInput(item.postponedDate));
+    setPostponedTime(item.postponedTime || "");
   };
 
   const handleStatusSubmit = async (e) => {
     e.preventDefault();
     if (!statusModalItem) return;
+    if (newStatus === "Postponed" && !postponedDate) {
+      alert("Please select the postponed date.");
+      return;
+    }
     try {
       setUpdatingStatus(true);
       await axiosInstance.patch(`/api/schedules/${statusModalItem._id}/status`, {
         status: newStatus,
         minutesOfMeeting: newStatus === "Completed" ? momText : statusModalItem.minutesOfMeeting,
+        postponedDate: newStatus === "Postponed" ? new Date(`${postponedDate}T${postponedTime || "00:00:00"}`).toISOString() : null,
+        postponedTime: newStatus === "Postponed" ? postponedTime : "",
       });
       setStatusModalItem(null);
       await fetchSchedules();
@@ -421,9 +471,11 @@ const Schedules = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredSchedules.map((item, idx) => (
+                  paginatedSchedules.map((item, idx) => (
                     <tr key={item._id} className="hover:bg-slate-50">
-                      <td className="px-4 py-3 font-medium text-slate-600">{idx + 1}</td>
+                      <td className="px-4 py-3 font-medium text-slate-600">
+                        {(currentPage - 1) * ITEMS_PER_PAGE + idx + 1}
+                      </td>
                       <td className="px-4 py-3">
                         <div className="font-semibold text-slate-900">{item.title}</div>
                         {/* {item.attachments?.length > 0 && (
@@ -436,7 +488,12 @@ const Schedules = () => {
                       <td className="px-4 py-3 text-slate-700 font-medium">{item.client}</td>
                       <td className="px-4 py-3 text-slate-600">{item.project || "—"}</td>
                       <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
-                        {formatDateTime(item.dateTime)}
+                        <div>{formatDateTime(item.dateTime, item.time)}</div>
+                        {item.status === "Postponed" && item.postponedDate && (
+                          <div className="text-[11px] text-amber-700 font-medium mt-0.5">
+                            Postponed: {formatDateTime(item.postponedDate, item.postponedTime)}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1 text-xs font-medium text-slate-700">
@@ -496,6 +553,34 @@ const Schedules = () => {
               </tbody>
             </table>
           </div>
+
+          {filteredSchedules.length > 0 && (
+            <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-sm">
+              <span className="text-slate-600">
+                Page <span className="font-semibold text-slate-900">{currentPage}</span> of{" "}
+                <span className="font-semibold text-slate-900">{totalPages}</span> (
+                {filteredSchedules.length} total)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -533,23 +618,6 @@ const Schedules = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Status
-                  </label>
-                  <select
-                    value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {STATUS_OPTIONS.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Project
                   </label>
                   <input
@@ -563,13 +631,25 @@ const Schedules = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Date & Time *
+                    Date *
                   </label>
                   <input
-                    type="datetime-local"
+                    type="date"
                     required
-                    value={formData.dateTime}
-                    onChange={(e) => setFormData({ ...formData, dateTime: e.target.value })}
+                    value={formData.date}
+                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Time (Optional)
+                  </label>
+                  <input
+                    type="time"
+                    value={formData.time}
+                    onChange={(e) => setFormData({ ...formData, time: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -606,21 +686,38 @@ const Schedules = () => {
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Additional Participants
-                </label>
-                <input
-                  type="text"
-                  value={formData.additionalParticipants}
-                  onChange={(e) =>
-                    setFormData({ ...formData, additionalParticipants: e.target.value })
-                  }
-                  placeholder="e.g., John, Priya, Rahul"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {STATUS_OPTIONS.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Additional Participants
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.additionalParticipants}
+                    onChange={(e) =>
+                      setFormData({ ...formData, additionalParticipants: e.target.value })
+                    }
+                    placeholder="e.g., John, Priya, Rahul"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
               </div>
 
               <div>
@@ -786,9 +883,19 @@ const Schedules = () => {
                     Date & Time
                   </span>
                   <span className="text-slate-900 font-medium mt-0.5 block">
-                    {formatDateTime(viewItem.dateTime)}
+                    {formatDateTime(viewItem.dateTime, viewItem.time)}
                   </span>
                 </div>
+                {viewItem.status === "Postponed" && viewItem.postponedDate && (
+                  <div>
+                    <span className="text-[11px] font-semibold text-amber-600 uppercase tracking-wide block">
+                      Postponed To
+                    </span>
+                    <span className="text-amber-800 font-semibold mt-0.5 block">
+                      {formatDateTime(viewItem.postponedDate, viewItem.postponedTime)}
+                    </span>
+                  </div>
+                )}
                 <div>
                   <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide block">
                     Online / Offline
@@ -992,6 +1099,34 @@ const Schedules = () => {
                   ))}
                 </div>
               </div>
+
+              {newStatus === "Postponed" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-amber-700 mb-1">
+                      Postponed Date *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={postponedDate}
+                      onChange={(e) => setPostponedDate(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-amber-700 mb-1">
+                      Postponed Time (Optional)
+                    </label>
+                    <input
+                      type="time"
+                      value={postponedTime}
+                      onChange={(e) => setPostponedTime(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                </div>
+              )}
 
               {newStatus === "Completed" && (
                 <div>
