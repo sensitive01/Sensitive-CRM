@@ -2,7 +2,8 @@ import axios from "axios";
 import React, { useState, useEffect } from "react";
 import { createTask, employeename, projectname } from "../../api/services/projectServices";
 import { useNavigate } from "react-router-dom";
-import { Loader2, CheckCircle2 } from "lucide-react";
+import { Loader2, CheckCircle2, Plus, Trash2 } from "lucide-react";
+import FileUploadPreview from "../common/FileUploadPreview";
 
 function TaskForm() {
   const [tasks, setTasks] = useState([
@@ -83,9 +84,12 @@ function TaskForm() {
 
   const handleFileChange = (index, e) => {
     const files = e.target.files;
+    const firstFile = files?.[0];
+    const previewUrl = firstFile ? URL.createObjectURL(firstFile) : null;
     setTasks((prev) => {
       const updatedTasks = [...prev];
       updatedTasks[index].attachments = files;
+      updatedTasks[index].attachmentPreview = previewUrl;
       return updatedTasks;
     });
   };
@@ -181,15 +185,20 @@ function TaskForm() {
   }
 
   return (
-     <div className="min-h py-16">
-      <div className="max-w-3xl mx-auto bg-grey-100 shadow-2xl rounded-2xl p-8">
-        <h2 className="text-4xl font-bold mb-8 text-center text-white-100">
-          Create Task Form
-        </h2>
+     <div className="min-h-screen bg-slate-50/70 pt-24 sm:pt-28 pb-12 px-4 sm:px-6">
+      <div className="max-w-4xl mx-auto">
+        <div className="mb-6 text-center sm:text-left">
+          <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+            Create Task Form
+          </h2>
+          <p className="text-sm text-slate-500 mt-1">
+            Assign tasks, set timelines, and attach supporting files.
+          </p>
+        </div>
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-8 bg-white p-8 border rounded-lg shadow-lg max-w-4xl mx-auto"
+        className="space-y-6 bg-white p-6 sm:p-8 border border-slate-200/80 rounded-2xl shadow-sm"
       >
         {tasks.map((task, index) => (
           <div key={index} className="space-y-8 border-b pb-4 mb-4">
@@ -220,6 +229,7 @@ function TaskForm() {
                 <input
                   type="text"
                   name="task"
+                  placeholder="Enter the task name"
                   value={task.task}
                   onChange={(e) => handleChange(index, e)}
                   required
@@ -249,6 +259,7 @@ function TaskForm() {
                 <textarea
                   name="description"
                   value={task.description}
+                  placeholder="Describe about the task...."
                   onChange={(e) => handleChange(index, e)}
                   required
                   className="border border-gray-300 p-3 w-full rounded-lg focus:ring-2 focus:ring-blue-500"
@@ -262,6 +273,7 @@ function TaskForm() {
                 <input
                   type="text"
                   name="timeline"
+                  placeholder="Enter the timeline"
                   value={task.timeline}
                   onChange={(e) => handleChange(index, e)}
                   className="border border-gray-300 p-3 w-full rounded-lg focus:ring-2 focus:ring-blue-500"
@@ -293,13 +305,12 @@ function TaskForm() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium pb-2 text-gray-600">Attachments:</label>
-                <input
-                  type="file"
+                <FileUploadPreview
+                  label="Attachments:"
                   name="attachments"
+                  value={task.attachments?.[0] || null}
+                  previewUrl={task.attachmentPreview}
                   onChange={(e) => handleFileChange(index, e)}
-                  multiple
-                  className="border border-gray-300 p-3 w-full rounded-lg focus:ring-2 focus:ring-blue-500"
                 />
               </div>
             </div>

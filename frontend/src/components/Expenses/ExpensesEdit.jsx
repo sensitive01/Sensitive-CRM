@@ -6,6 +6,7 @@ import {
   getExpenseById
 } from "../../api/services/projectServices";
 import { useParams, useNavigate } from "react-router-dom";
+import FileUploadPreview from "../common/FileUploadPreview";
 
 function ExpensesEdit() {
   const { id } = useParams();
@@ -60,9 +61,19 @@ function ExpensesEdit() {
     setExpenses(prev => ({ ...prev, [name]: value }));
   };
 
+  const [attachmentPreview, setAttachmentPreview] = useState(null);
+
   const handleFileChange = (e) => {
     const { name, files } = e.target;
-    setExpenses(prev => ({ ...prev, [name]: files[0] }));
+    const file = files?.[0];
+    setExpenses(prev => ({ ...prev, [name]: file }));
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setAttachmentPreview(reader.result);
+      reader.readAsDataURL(file);
+    } else {
+      setAttachmentPreview(null);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -116,7 +127,7 @@ function ExpensesEdit() {
   /* ------------------ UI ------------------ */
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center py-12">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center pt-24 sm:pt-28 pb-12 px-4">
       <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl p-8 pt-12">
   <h2 className="text-3xl font-bold text-center mb-10 mt-2 text-indigo-700">
     {id ? "Edit Expense" : "Add Expense"}
@@ -194,26 +205,13 @@ function ExpensesEdit() {
           </div>
 
           {/* Attachments */}
-          <div className="flex flex-col">
-            <label className="text-sm font-semibold text-gray-700 mb-1">
-              Attachments
-            </label>
-
-            {typeof expenses.attachments === "string" && (
-              <img
-                src={expenses.attachments}
-                alt="Preview"
-                className="w-32 h-32 object-cover rounded-lg border mb-2 shadow"
-              />
-            )}
-
-            <input
-              type="file"
-              name="attachments"
-              onChange={handleFileChange}
-              className="rounded-lg border border-gray-300 px-3 py-2 bg-gray-50"
-            />
-          </div>
+          <FileUploadPreview
+            label="Attachments"
+            name="attachments"
+            value={expenses.attachments}
+            previewUrl={attachmentPreview}
+            onChange={handleFileChange}
+          />
 
           {/* Notes */}
           <div className="col-span-2 flex flex-col">

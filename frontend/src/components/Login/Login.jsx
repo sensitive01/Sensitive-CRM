@@ -14,7 +14,7 @@ const LoginPage = () => {
   const [error, setError] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [countdown, setCountdown] = useState(0);
-  const [displayOtp, setDisplayOtp] = useState(""); // Store OTP from backend
+  const [displayOtp, setDisplayOtp] = useState("");
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -236,20 +236,23 @@ const LoginPage = () => {
           <img src={logo} alt="Logo" className="w-auto h-auto" />
         </div>
 
+        {error && (
+          <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded shadow-md mb-4">
+            <div className="flex">
+              <AlertCircle className="h-5 w-5 mr-2" />
+              <span>{error}</span>
+            </div>
+          </div>
+        )}
+
+        
+   {/* OTP Login Form & OTP Display Box - Commented  */}
+
+   {/*
         <form
           onSubmit={otpSent ? handleVerifyOTP : handleSendOTP}
           className="space-y-4"
         >
-          {error && (
-            <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded shadow-md">
-              <div className="flex">
-                <AlertCircle className="h-5 w-5 mr-2" />
-                <span>{error}</span>
-              </div>
-            </div>
-          )}
-
-          {/* OTP Display Box - Only for development */}
           {displayOtp && (
             <div className="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-900 p-4 rounded shadow-md">
               <div className="flex items-center justify-between">
@@ -321,20 +324,6 @@ const LoginPage = () => {
                 pattern="\d{6}"
                 title="Please enter a 6-digit OTP"
               />
-              {/* <div className="mt-4 text-right">
-                <button
-                  type="button"
-                  onClick={handleResendOTP}
-                  disabled={countdown > 0}
-                  className={`text-xs ${
-                    countdown > 0
-                      ? "text-black-700"
-                      : "text-white hover:underline"
-                  }`}
-                >
-                  {countdown > 0 ? `Resend OTP in ${countdown}s` : "Resend OTP"}
-                </button>
-              </div> */}
             </div>
           )}
 
@@ -355,31 +344,31 @@ const LoginPage = () => {
             )}
           </button>
         </form>
+        */}
 
-        {!otpSent && (
-          <div className="mt-5">
-            <div className="flex items-center my-4">
-              <div className="flex-1 h-px bg-blue-300"></div>
-              <span className="px-3 text-xs font-semibold text-white uppercase">
-                OR
-              </span>
-              <div className="flex-1 h-px bg-blue-300"></div>
-            </div>
-            <div className="flex justify-center">
-              <GoogleLogin
-                onSuccess={handleGoogleSuccess}
-                onError={() => setError("Google Login Failed. Please try again.")}
-                width="300"
-              />
-            </div>
+        <div className="mt-2">
+          <div className="flex justify-center">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => setError("Google Login Failed. Please try again.")}
+              width="300"
+            />
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
 };
 
 export default LoginPage;
+
+
+
+
+
+
+
+
 
 
 

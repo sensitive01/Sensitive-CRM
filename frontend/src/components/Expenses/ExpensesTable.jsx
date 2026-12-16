@@ -1,10 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useTable, useGlobalFilter, useSortBy, usePagination } from 'react-table';
-import { Trash2, Eye } from 'lucide-react';
-import { FaFileDownload, FaFilter } from 'react-icons/fa';
+import { Trash2, Eye, Search, Plus, Download, Calendar, X, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown, Receipt } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
-import { getTotalExpense,deleteExpenseById  } from '../../api/services/projectServices';
+import { getTotalExpense, deleteExpenseById } from '../../api/services/projectServices';
 
 const ExpenseTable = () => {
     const [expenses, setExpenses] = useState([]);
@@ -103,20 +102,56 @@ const handleDelete = async (expenseId) => {
         setExpenses(allExpenses);
     };
     const columns = useMemo(() => [
-        { Header: 'S.No', accessor: (row, index) => index + 1 },
-        { Header: 'Type', accessor: 'type' },
-        { Header: 'Project', accessor: 'project' },
-        { Header: 'Amount', accessor: 'amount' },
-        { Header: 'Notes', accessor: 'notes' },
+        {
+            Header: 'S.No',
+            accessor: (row, index) => index + 1,
+            Cell: ({ value }) => <span className="text-slate-500 font-medium">{value}</span>,
+        },
+        {
+            Header: 'Type',
+            accessor: 'type',
+            Cell: ({ value }) => (
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                    {value || '—'}
+                </span>
+            ),
+        },
+        {
+            Header: 'Project',
+            accessor: 'project',
+            Cell: ({ value }) => <span className="font-medium text-slate-800">{value || '—'}</span>,
+        },
+        {
+            Header: 'Amount',
+            accessor: 'amount',
+            Cell: ({ value }) => (
+                <span className="font-semibold text-slate-900 tabular-nums">
+                    ${Number(value || 0).toLocaleString()}
+                </span>
+            ),
+        },
+        {
+            Header: 'Notes',
+            accessor: 'notes',
+            Cell: ({ value }) => (
+                <span className="text-slate-600 text-sm max-w-[200px] truncate block mx-auto" title={value}>
+                    {value || '—'}
+                </span>
+            ),
+        },
         {
             Header: 'Attachments',
             accessor: 'attachments',
             Cell: ({ value }) => (
                 <div className="flex justify-center items-center">
                     {value ? (
-                        <img src={value} alt="Attachment" className="w-10 h-10 object-cover rounded" />
+                        <img
+                            src={value}
+                            alt="Attachment"
+                            className="w-10 h-10 object-cover rounded-lg border border-slate-200 shadow-sm hover:scale-110 transition-transform"
+                        />
                     ) : (
-                        <span>No attachment</span>
+                        <span className="text-xs text-slate-400 italic">None</span>
                     )}
                 </div>
             ),
@@ -126,42 +161,41 @@ const handleDelete = async (expenseId) => {
             accessor: 'createdAt',
             Cell: ({ value }) =>
                 value ? (
-                    <>
-                        {new Date(value).toLocaleDateString('en-GB')}
-                       
-                        {new Date(value).toLocaleTimeString()}
-                    </>
+                    <div className="flex flex-col items-center text-xs">
+                        <span className="font-medium text-slate-700">
+                            {new Date(value).toLocaleDateString('en-GB')}
+                        </span>
+                        <span className="text-slate-400">
+                            {new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                        </span>
+                    </div>
                 ) : (
-                    'N/A'
+                    <span className="text-slate-400">N/A</span>
                 ),
             id: 'created_date_time',
         },
         {
-  Header: 'Actions',
-  accessor: '_id',
-  Cell: ({ row }) => (
-    <div className="flex justify-center space-x-3">
-      {/* View */}
-      <button
-        className="text-blue-500 hover:bg-blue-100 p-2 rounded-full"
-        title="View Expense"
-        onClick={() => handleView(row.original)}
-      >
-        <Eye size={20} />
-      </button>
-
-      {/* Delete */}
-      <button
-        className="text-red-500 hover:bg-red-100 p-2 rounded-full"
-        title="Delete Expense"
-        onClick={() => handleDelete(row.original._id)}
-      >
-        <Trash2 size={20} />
-      </button>
-    </div>
-  ),
-}
-
+            Header: 'Actions',
+            accessor: '_id',
+            Cell: ({ row }) => (
+                <div className="flex justify-center items-center gap-1.5">
+                    <button
+                        className="text-slate-500 hover:text-blue-600 hover:bg-blue-50 p-2 rounded-lg transition-colors"
+                        title="View Expense"
+                        onClick={() => handleView(row.original)}
+                    >
+                        <Eye size={18} />
+                    </button>
+                    <button
+                        className="text-slate-500 hover:text-red-600 hover:bg-red-50 p-2 rounded-lg transition-colors"
+                        title="Delete Expense"
+                        onClick={() => handleDelete(row.original._id)}
+                    >
+                        <Trash2 size={18} />
+                    </button>
+                </div>
+            ),
+        },
     ], [expenses]);
     const {
         getTableProps,
@@ -206,215 +240,270 @@ const handleDelete = async (expenseId) => {
     }
 
     return (
-        <div className="w-full max-w-full mx-auto p-3 sm:p-4 mt-4 sm:mt-6 overflow-x-hidden">
-            <h2 className="text-2xl sm:text-4xl font-bold mb-6 sm:mb-10 text-center mt-20 sm:mt-24">
-                Expenses Table
-            </h2>
-            <div className="mt-6 sm:mt-12">
-                <div className="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-4 mb-6">
-                    <div className="relative w-full lg:w-64">
-                        <input
-                            type="text"
-                            value={globalFilter || ''}
-                            onChange={(e) => setGlobalFilter(e.target.value)}
-                            placeholder="Search records..."
-                            className="border border-blue-500 p-2 rounded w-full pl-8"
-                        />
-                        <FaFilter className="absolute left-2.5 top-3 text-blue-500" />
+        <div className="min-h-screen bg-slate-50/60 pt-20 sm:pt-24 pb-12 px-4 sm:px-6 lg:px-8">
+            <div className="max-w-7xl mx-auto space-y-6">
+                {/* Page Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                            Expenses
+                        </h1>
+                        <p className="text-sm text-slate-500 mt-1">
+                            Track, filter, and manage all recorded expenses
+                        </p>
                     </div>
-
-                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 items-end">
-                        <div>
-                            <label htmlFor="startDate" className="block text-sm mb-1">Start Date</label>
-                            <input
-                                type="date"
-                                id="startDate"
-                                value={startDate}
-                                onChange={(e) => setStartDate(e.target.value)}
-                                className="border border-blue-500 p-2 rounded w-full sm:w-36"
-                            />
-                        </div>
-                        <div>
-                            <label htmlFor="endDate" className="block text-sm mb-1">End Date</label>
-                            <input
-                                type="date"
-                                id="endDate"
-                                value={endDate}
-                                onChange={(e) => setEndDate(e.target.value)}
-                                className="border border-blue-500 p-2 rounded w-full sm:w-36"
-                            />
-                        </div>
-                        <button
-                            onClick={applyDateFilter}
-                            className="bg-blue-500 text-white px-4 sm:px-6 py-2 rounded h-10 text-sm whitespace-nowrap"
-                        >
-                            Apply Filter
-                        </button>
-                        {(isFilterApplied || globalFilter) && (
-                            <button
-                                onClick={clearFilter}
-                                className="bg-gray-500 text-white px-4 sm:px-6 py-2 rounded h-10 text-sm whitespace-nowrap"
-                            >
-                                Clear Filter
-                            </button>
-                        )}
-                    </div>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                         <button
                             onClick={() => navigate('/expense-form')}
-                            className="flex-1 sm:flex-none justify-center bg-blue-500 text-white px-4 sm:px-6 py-2 rounded flex items-center hover:bg-blue-600 text-sm sm:text-base whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-xl shadow-sm transition-all text-sm"
                         >
-                            + Add Expense
+                            <Plus size={18} />
+                            Add Expense
                         </button>
-                        <button onClick={downloadExcel} className="flex-1 sm:flex-none justify-center bg-green-500 text-white px-4 sm:px-6 py-2 rounded flex items-center hover:bg-green-600 text-sm sm:text-base whitespace-nowrap">
-                            <FaFileDownload className="mr-2" /> Export Data
+                        <button
+                            onClick={downloadExcel}
+                            className="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2.5 rounded-xl shadow-sm transition-all text-sm"
+                        >
+                            <Download size={17} />
+                            Export Data
                         </button>
                     </div>
                 </div>
-                <div className="bg-white shadow-md rounded-lg overflow-hidden">
+
+                {/* Filter & Search Toolbar */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
+                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                        {/* Search */}
+                        <div className="relative w-full lg:w-72">
+                            <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                                type="text"
+                                value={globalFilter || ''}
+                                onChange={(e) => setGlobalFilter(e.target.value)}
+                                placeholder="Search records..."
+                                className="w-full h-10 pl-10 pr-4 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                            />
+                        </div>
+
+                        {/* Date Filters */}
+                        <div className="flex flex-wrap items-end gap-3">
+                            <div>
+                                <label htmlFor="startDate" className="block text-xs font-medium text-slate-500 mb-1">
+                                    Start Date
+                                </label>
+                                <div className="relative">
+                                    <input
+                                        type="date"
+                                        id="startDate"
+                                        value={startDate}
+                                        onChange={(e) => setStartDate(e.target.value)}
+                                        className="h-10 px-3 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <label htmlFor="endDate" className="block text-xs font-medium text-slate-500 mb-1">
+                                    End Date
+                                </label>
+                                <div className="relative">
+                                    <input
+                                        type="date"
+                                        id="endDate"
+                                        value={endDate}
+                                        onChange={(e) => setEndDate(e.target.value)}
+                                        className="h-10 px-3 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                                    />
+                                </div>
+                            </div>
+                            <button
+                                onClick={applyDateFilter}
+                                className="h-10 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-xl transition-colors whitespace-nowrap"
+                            >
+                                Apply Filter
+                            </button>
+                            {(isFilterApplied || globalFilter) && (
+                                <button
+                                    onClick={clearFilter}
+                                    className="h-10 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition-colors whitespace-nowrap"
+                                >
+                                    Clear
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Table Card */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                     {expenses.length === 0 ? (
-                        <p className="text-center p-4">No expense records found.</p>
+                        <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+                            <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+                                <Receipt size={24} />
+                            </div>
+                            <p className="text-slate-700 font-medium">No expense records found</p>
+                            <p className="text-slate-400 text-sm mt-1">Try adjusting your search or date filters.</p>
+                        </div>
                     ) : (
                         <>
-                           <div className="overflow-x-auto">
-                             <table {...getTableProps()} className="w-full">
-  <thead className="bg-[#2563eb] text-white border-b">
-    {headerGroups.map(headerGroup => (
-      <tr {...headerGroup.getHeaderGroupProps()}>
-        {headerGroup.headers.map(column => (
-          <th
-            {...column.getHeaderProps(column.getSortByToggleProps())}
-            className="p-4 text-center cursor-pointer"
-          >
-            <div className="flex items-center justify-center">
-              {column.render('Header')}
-              <span>
-                {column.isSorted
-                  ? column.isSortedDesc
-                    ? ' 🔽'
-                    : ' 🔼'
-                  : ''}
-              </span>
-            </div>
-          </th>
-        ))}
-      </tr>
-    ))}
-  </thead>
+                            <div className="overflow-x-auto">
+                                <table {...getTableProps()} className="w-full text-left border-collapse">
+                                    <thead className="bg-slate-50/80 border-b border-slate-200">
+                                        {headerGroups.map(headerGroup => (
+                                            <tr {...headerGroup.getHeaderGroupProps()}>
+                                                {headerGroup.headers.map(column => (
+                                                    <th
+                                                        {...column.getHeaderProps(column.getSortByToggleProps())}
+                                                        className="px-4 py-3.5 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider cursor-pointer select-none hover:text-slate-900 transition-colors"
+                                                    >
+                                                        <div className="flex items-center justify-center gap-1.5">
+                                                            {column.render('Header')}
+                                                            <span className="text-slate-400">
+                                                                {column.isSorted ? (
+                                                                    column.isSortedDesc ? <ArrowDown size={13} /> : <ArrowUp size={13} />
+                                                                ) : (
+                                                                    <ArrowUpDown size={13} className="opacity-40" />
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    </th>
+                                                ))}
+                                            </tr>
+                                        ))}
+                                    </thead>
 
-  <tbody {...getTableBodyProps()}>
-    {page.map(row => {
-      prepareRow(row);
-      return (
-        <tr
-          {...row.getRowProps()}
-          className="border-b hover:bg-gray-50 transition-colors"
-        >
-          {row.cells.map(cell => (
-            <td
-              {...cell.getCellProps()}
-              className="p-4 text-center"
-            >
-              {cell.render('Cell')}
-            </td>
-          ))}
-        </tr>
-      );
-    })}
-  </tbody>
-</table>
-                           </div>
+                                    <tbody {...getTableBodyProps()} className="divide-y divide-slate-100">
+                                        {page.map(row => {
+                                            prepareRow(row);
+                                            return (
+                                                <tr
+                                                    {...row.getRowProps()}
+                                                    className="hover:bg-slate-50/80 transition-colors"
+                                                >
+                                                    {row.cells.map(cell => (
+                                                        <td
+                                                            {...cell.getCellProps()}
+                                                            className="px-4 py-3.5 text-center text-sm"
+                                                        >
+                                                            {cell.render('Cell')}
+                                                        </td>
+                                                    ))}
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
 
-                            <div className="flex flex-wrap gap-2 justify-between items-center p-4 border-t border-gray-100">
-                                <div>
-                                    <span>
-                                        Page <strong>{pageIndex + 1} of {pageOptions.length}</strong>
-                                    </span>
-                                </div>
-                                <div className="space-x-2">
+                            {/* Pagination */}
+                            <div className="flex flex-wrap gap-3 justify-between items-center px-5 py-4 bg-slate-50/50 border-t border-slate-200/80">
+                                <span className="text-sm text-slate-600">
+                                    Page <strong className="font-semibold text-slate-900">{pageIndex + 1}</strong> of{' '}
+                                    <strong className="font-semibold text-slate-900">{pageOptions.length}</strong>
+                                </span>
+                                <div className="flex items-center gap-2">
                                     <button
                                         onClick={() => previousPage()}
                                         disabled={!canPreviousPage}
-                                        className="px-4 py-2 bg-blue-500 text-white rounded disabled:opacity-50"
+                                        className="inline-flex items-center gap-1 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                     >
+                                        <ChevronLeft size={16} />
                                         Previous
                                     </button>
                                     <button
                                         onClick={() => nextPage()}
                                         disabled={!canNextPage}
-                                        className="px-4 py-2 bg-blue-500 text-white rounded disabled:opacity-50"
+                                        className="inline-flex items-center gap-1 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                     >
                                         Next
+                                        <ChevronRight size={16} />
                                     </button>
                                 </div>
                             </div>
                         </>
                     )}
                 </div>
-               {isModalOpen && selectedExpense && (
-  <div className="fixed inset-0 bg-black/50 flex justify-center items-center z-50">
-    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4 overflow-hidden">
-      
-      {/* HEADER */}
-      <div className="flex justify-between items-center px-6 py-4 bg-indigo-600">
-        <h2 className="text-2xl font-semibold text-white">Expense Details</h2>
-        <button
-          onClick={closeModal}
-          className="text-white text-2xl font-bold hover:text-gray-200 transition"
-        >
-          ×
-        </button>
-      </div>
 
-      {/* BODY */}
-      <div className="p-6 space-y-6 text-gray-700">
-        <div className="flex flex-col md:flex-row md:space-x-6">
-          
-          {/* LEFT INFO */}
-          <div className="flex-1 space-y-2">
-            <p><strong>Type:</strong> {selectedExpense.type}</p>
-            <p><strong>Project:</strong> {selectedExpense.project}</p>
-            <p><strong>Amount:</strong> ${selectedExpense.amount}</p>
-            <p><strong>Note:</strong> {selectedExpense.notes}</p>
-            <p><strong>Date:</strong> {new Date(selectedExpense.createdAt).toLocaleDateString('en-GB')}</p>
-            <p><strong>Time:</strong> {new Date(selectedExpense.createdAt).toLocaleTimeString()}</p>
-          </div>
+                {/* Expense Details Modal */}
+                {isModalOpen && selectedExpense && (
+                    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex justify-center items-center z-50 p-4">
+                        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-100">
+                            {/* HEADER */}
+                            <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100 bg-slate-50/80">
+                                <h2 className="text-lg font-semibold text-slate-900">Expense Details</h2>
+                                <button
+                                    onClick={closeModal}
+                                    className="text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 p-1.5 rounded-lg transition-colors"
+                                >
+                                    <X size={20} />
+                                </button>
+                            </div>
 
-          {/* RIGHT ATTACHMENT */}
-          {selectedExpense.attachments && (
-            <div className="mt-4 md:mt-0 flex justify-center items-center">
-              <div className="text-center">
-                <strong>Attachment</strong>
-                <img
-                  src={selectedExpense.attachments}
-                  alt="Attachment"
-                  className="mt-2 w-40 h-40 object-cover rounded-xl border border-gray-200 shadow-sm"
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+                            {/* BODY */}
+                            <div className="p-6">
+                                <div className="flex flex-col md:flex-row gap-6">
+                                    {/* LEFT INFO */}
+                                    <div className="flex-1 grid grid-cols-2 gap-4 text-sm">
+                                        <div>
+                                            <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">Type</p>
+                                            <p className="mt-1 font-medium text-slate-900">{selectedExpense.type || '—'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">Project</p>
+                                            <p className="mt-1 font-medium text-slate-900">{selectedExpense.project || '—'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">Amount</p>
+                                            <p className="mt-1 font-semibold text-slate-900 text-base">${selectedExpense.amount}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">Date & Time</p>
+                                            <p className="mt-1 text-slate-700">
+                                                {new Date(selectedExpense.createdAt).toLocaleDateString('en-GB')}{' '}
+                                                <span className="text-slate-400">
+                                                    {new Date(selectedExpense.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                </span>
+                                            </p>
+                                        </div>
+                                        <div className="col-span-2">
+                                            <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">Notes</p>
+                                            <p className="mt-1 text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                                                {selectedExpense.notes || 'No notes provided.'}
+                                            </p>
+                                        </div>
+                                    </div>
 
-      {/* FOOTER */}
-      <div className="px-6 py-4 bg-gray-100 flex justify-end gap-4">
-        <button
-          onClick={() => handleEdit(selectedExpense._id)}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg shadow"
-        >
-          Edit
-        </button>
-        <button
-          onClick={closeModal}
-          className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg shadow"
-        >
-          Close
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+                                    {/* RIGHT ATTACHMENT */}
+                                    {selectedExpense.attachments && (
+                                        <div className="flex flex-col items-center justify-center md:border-l md:border-slate-100 md:pl-6">
+                                            <p className="text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Attachment</p>
+                                            <img
+                                                src={selectedExpense.attachments}
+                                                alt="Attachment"
+                                                className="w-40 h-40 object-cover rounded-xl border border-slate-200 shadow-sm"
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
 
+                            {/* FOOTER */}
+                            <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex justify-end gap-3">
+                                <button
+                                    onClick={closeModal}
+                                    className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors"
+                                >
+                                    Close
+                                </button>
+                                <button
+                                    onClick={() => handleEdit(selectedExpense._id)}
+                                    className="px-5 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition-colors"
+                                >
+                                    Edit Expense
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );
