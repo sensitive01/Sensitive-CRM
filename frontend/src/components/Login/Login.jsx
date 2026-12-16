@@ -246,10 +246,7 @@ const LoginPage = () => {
         )}
 
         
-   {/* OTP Login Form & OTP Display Box - Commented  */}
-
-   {/*
-        <form
+        {/* <form
           onSubmit={otpSent ? handleVerifyOTP : handleSendOTP}
           className="space-y-4"
         >
@@ -343,10 +340,9 @@ const LoginPage = () => {
               "Send OTP"
             )}
           </button>
-        </form>
-        */}
+        </form> */}
 
-        <div className="mt-2">
+        <div className="mt-4">
           <div className="flex justify-center">
             <GoogleLogin
               onSuccess={handleGoogleSuccess}

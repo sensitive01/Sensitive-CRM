@@ -51,23 +51,23 @@ const sendOTP = async (req, res) => {
       expiry: Date.now() + 5 * 60 * 1000
     });
 
-    // Send OTP email in background so the UI transitions to "Enter OTP" immediately
-    void sendEmail({
-      to: email,
-      subject: "Your Login Verification Code",
-      html: `<h2>Your OTP is ${otp}</h2><p>Valid for 5 minutes.</p>`
-    })
-      .then(() => {
-        console.log("OTP generated & sent to email:", otp);
-      })
-      .catch((mailErr) => {
-        const emailError = mailErr.response?.data?.message || mailErr.message || "Email delivery failed";
-        console.error("Send OTP email delivery failed:", emailError);
-      });
+    // Email sending disabled — OTP is returned directly to display on screen
+    // void sendEmail({
+    //   to: email,
+    //   subject: "Your Login Verification Code",
+    //   html: `<h2>Your OTP is ${otp}</h2><p>Valid for 5 minutes.</p>`
+    // })
+    //   .then(() => {
+    //     console.log("OTP generated & sent to email:", otp);
+    //   })
+    //   .catch((mailErr) => {
+    //     const emailError = mailErr.response?.data?.message || mailErr.message || "Email delivery failed";
+    //     console.error("Send OTP email delivery failed:", emailError);
+    //   });
 
     return res.status(200).json({
-      message: "OTP sent to email successfully",
-      emailSent: true,
+      message: "OTP generated successfully",
+      emailSent: false,
       otp
     });
 
