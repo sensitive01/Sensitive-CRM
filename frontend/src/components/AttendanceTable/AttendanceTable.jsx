@@ -230,7 +230,15 @@ const AttendanceTableContent = () => {
         {
             Header: "Photo",
             accessor: "photo",
-            Cell: ({ row }) => <img src={row.original.photo || "https://via.placeholder.com/150"} alt="Employee" className="w-12 h-12 rounded-full mx-auto object-cover" />,
+            Cell: ({ row }) => (
+                <div className="w-12 h-12 min-w-[3rem] min-h-[3rem] rounded-full overflow-hidden mx-auto shrink-0 border border-slate-200">
+                    <img
+                        src={row.original.photo || "https://via.placeholder.com/150"}
+                        alt="Employee"
+                        className="w-full h-full object-cover"
+                    />
+                </div>
+            ),
         },
         { Header: "Date", accessor: row => formatDate(row.createdAt), className: "text-center" },
         {
